@@ -1,0 +1,13 @@
+# Foundry runs the contract unit tests in test/foundry (forge test). The app itself compiles the contracts with
+# solc-js through scripts/solidity.ts; these settings match contracts/solc-settings.json.
+[profile.default]
+src = "contracts"
+test = "test/foundry"
+out = "foundry-out"
+cache_path = "foundry-cache"
+libs = []
+solc_version = "0.8.37"
+evm_version = "paris"
+optimizer = true
+optimizer_runs = 200
+fuzz = { runs = 1000 }
