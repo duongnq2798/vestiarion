@@ -10,6 +10,7 @@ Locks a milestone's USDC for a contractor before the work starts. See [Lock a mi
 
 - Only the workspace's operating wallet, the payer, can call it.
 - `fund(id, payee, amount, refundAfter)` locks an amount for a payee. `release(id)` pays it to that payee. `refund(id)` returns it to the payer, and only from `refundAfter`. Each hold ends once, released or refunded.
+- `fund` refuses a `refundAfter` that is not in the future and the escrow itself as the payee, since Nov 30, 2026. The escrows deployed before then accept both.
 - It has no owner and cannot be upgraded.
 - It emits `Funded`, `Released` and `Refunded`.
 - An owner or admin deploys it with **Set up escrow**, signed in the ledger as `escrow_deployed`.
@@ -73,7 +74,7 @@ Its first payment, 0.10 USDC to a vendor on Oct 7, 2026: [`0xcecef38e…dee6`](h
 
 ### Verified source
 
-Every contract Vestiarion has deployed is verified, so its explorer shows the source and anyone can check that the bytecode on chain was built from this repository. Each was submitted with the exact standard JSON input the app compiles with: one source keyed by its path in this repository, `contracts/solc-settings.json`, and Solidity 0.8.37 (`0.8.37+commit.f401782d`). On [Sourcify](https://sourcify.dev) both the creation and the runtime bytecode are an exact match, metadata included, and Blockscout, the explorer of both networks, shows the same source on each contract's page.
+Every contract Vestiarion has deployed is verified, so its explorer shows the source and anyone can check that the bytecode on chain was built from this repository, as the source stood when it was deployed: the escrow's changed on Nov 30, 2026, after the two escrows below. Each was submitted with the exact standard JSON input the app compiles with: one source keyed by its path in this repository, `contracts/solc-settings.json`, and Solidity 0.8.37 (`0.8.37+commit.f401782d`). On [Sourcify](https://sourcify.dev) both the creation and the runtime bytecode are an exact match, metadata included, and Blockscout, the explorer of both networks, shows the same source on each contract's page.
 
 | Network | Contract | Address | Deployed for | Sourcify |
 | --- | --- | --- | --- | --- |

@@ -67,3 +67,7 @@ mcp-publisher*.tar.gz
 # kept in the cache.
 /.synthetic-state.json
 /.synthetic-state.json.tmp
+
+# Foundry (forge test)
+foundry-out/
+foundry-cache/

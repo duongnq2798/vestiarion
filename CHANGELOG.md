@@ -14,6 +14,13 @@ Integrators: changes to the API (`/api/v1`) and webhooks are listed, entry by en
 
 ### Fixed
 
+- **The escrow contract refuses a refund date that is not in the future, and itself as the payee.** A security review
+  of the three contracts (OLYMPIX_SUBMISSION.md), with Slither and a new Foundry suite in test/foundry (39 tests,
+  `forge test`), found that `fund` accepted a `refundAfter` already past, which let the payer take a hold back at
+  once, and the escrow's own address as the payee, which would strand the hold on release. Both now revert with
+  `InvalidHold`, and the escrow emits its events before the token moves. Escrows deployed before today keep the old
+  rules. The two spending-limit contracts on Arc mainnet are unchanged; their two open low findings are listed in the
+  report for a version 3.
 - **Bills and Approvals read better with a screen reader and in low contrast.** On an approval card, the cost lines
   (the invoice, the fee, what the payee receives) and what a vendor sent with a document were labelled in a grey that
   read 4.29:1 on their tinted box, under the 4.5:1 that WCAG AA asks; they are now a shade darker. Approvals' waiting

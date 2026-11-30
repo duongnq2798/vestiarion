@@ -90,12 +90,14 @@ describe("VestiarionEscrow", () => {
     expect(await balance(escrow)).toBe(AMOUNT);
   });
 
-  it("funds an id once, and never a hold with no payee or no amount", async () => {
+  it("funds an id once, and never a hold with no payee, no amount, a past refund date or itself as payee", async () => {
     await fund();
     await chain.call(usdc, "approve(address,uint256)", [address(escrow), uint(AMOUNT)], PAYER);
     expect((await fund()).error).toBe(errors.HoldExists);
     expect((await fund(PAYER, `0x${"2".repeat(64)}`, `0x${"0".repeat(40)}`)).error).toBe(errors.InvalidHold);
     expect((await fund(PAYER, `0x${"3".repeat(64)}`, PAYEE, 0n)).error).toBe(errors.InvalidHold);
+    expect((await fund(PAYER, `0x${"4".repeat(64)}`, PAYEE, AMOUNT, NOW)).error).toBe(errors.InvalidHold);
+    expect((await fund(PAYER, `0x${"5".repeat(64)}`, escrow)).error).toBe(errors.InvalidHold);
   });
 
   it("moves nothing when the payer did not approve the amount", async () => {

@@ -54,13 +54,14 @@ contract VestiarionEscrow {
         _;
     }
 
-    /// Locks `amount` for `payee` under `id`, pulled from the payer, which approved this contract first.
+    /// Locks `amount` for `payee` under `id`, pulled from the payer, which approved this contract first. The refund
+    /// date must be in the future, so the hold is the payee's until then; the escrow itself cannot be the payee.
     function fund(bytes32 id, address payee, uint256 amount, uint64 refundAfter) external onlyPayer {
         if (holds[id].state != State.None) revert HoldExists();
-        if (payee == address(0) || amount == 0) revert InvalidHold();
+        if (payee == address(0) || payee == address(this) || amount == 0 || refundAfter <= block.timestamp) revert InvalidHold();
         holds[id] = Hold({payee: payee, refundAfter: refundAfter, state: State.Funded, amount: amount});
-        if (!token.transferFrom(msg.sender, address(this), amount)) revert TransferFailed();
         emit Funded(id, payee, amount, refundAfter);
+        if (!token.transferFrom(msg.sender, address(this), amount)) revert TransferFailed();
     }
 
     /// Pays a funded hold to its payee: the only place its money can go before `refundAfter`.
@@ -68,8 +69,8 @@ contract VestiarionEscrow {
         Hold storage hold = holds[id];
         if (hold.state != State.Funded) revert NotFunded();
         hold.state = State.Released;
-        if (!token.transfer(hold.payee, hold.amount)) revert TransferFailed();
         emit Released(id, hold.payee, hold.amount);
+        if (!token.transfer(hold.payee, hold.amount)) revert TransferFailed();
     }
 
     /// Returns a funded hold to the payer, from `refundAfter` on.
@@ -78,7 +79,7 @@ contract VestiarionEscrow {
         if (hold.state != State.Funded) revert NotFunded();
         if (block.timestamp < hold.refundAfter) revert TooEarly();
         hold.state = State.Refunded;
-        if (!token.transfer(payer, hold.amount)) revert TransferFailed();
         emit Refunded(id, payer, hold.amount);
+        if (!token.transfer(payer, hold.amount)) revert TransferFailed();
     }
 }
