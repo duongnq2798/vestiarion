@@ -133,20 +133,20 @@ async function write(
 ): Promise<{ ok: true; stored: StoredBlob } | { ok: false; error: string }> {
   try {
     const stored = await storeRecordOnWalrus(settings, input, factory);
-    unwrap(
-      await db()
-        .from("walrus_records")
-        .update({
-          status: "stored",
-          blob_id: stored.blobId,
-          blob_object_id: stored.blobObjectId.toLowerCase(),
-          entry_id: stored.entryId,
-          sui_digest: stored.digest,
-          stored_at: new Date().toISOString(),
-          last_error: null,
-        })
-        .eq("id", rowId)
-    );
+    // An update that selects nothing answers with no rows, so only its error says whether it failed.
+    const saved = await db()
+      .from("walrus_records")
+      .update({
+        status: "stored",
+        blob_id: stored.blobId,
+        blob_object_id: stored.blobObjectId.toLowerCase(),
+        entry_id: stored.entryId,
+        sui_digest: stored.digest,
+        stored_at: new Date().toISOString(),
+        last_error: null,
+      })
+      .eq("id", rowId);
+    if (saved.error) throw new Error(saved.error.message);
     return { ok: true, stored };
   } catch (error) {
     const text = walrusErrorText(error, settings);

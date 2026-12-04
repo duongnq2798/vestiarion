@@ -860,17 +860,19 @@ export default async function InvoicesPage({ params, searchParams }: InvoicePage
       // The bills' records on Walrus, where the workspace stores them (Walrus records WR7); best effort, none before 0151.
       walrusRecordsOf(detailInvoices.filter((invoice) => invoice.direction === "payable").map((invoice) => invoice.id)),
     ]);
-    const receiptFor = (decision: Decision) => {
-      const control = shareable.has(decision.id) ? <ReceiptControl orgSlug={slug} invoiceId={decision.id} shared={shared.has(decision.id)} /> : null;
+    // A footer with the bill's records on Walrus under it, once one is stored: a waiting bill's invoice record shows too.
+    const withWalrus = (decision: Decision, footer: ReactNode) => {
       const onWalrus = walrusRecords.get(decision.id);
-      if (!onWalrus) return control ?? undefined;
+      if (!onWalrus) return footer ?? undefined;
       return (
         <div className="flex w-full min-w-0 flex-col gap-2">
-          {control}
+          {footer}
           <WalrusRecordLinks records={onWalrus} />
         </div>
       );
     };
+    const receiptFor = (decision: Decision) =>
+      withWalrus(decision, shareable.has(decision.id) ? <ReceiptControl orgSlug={slug} invoiceId={decision.id} shared={shared.has(decision.id)} /> : null);
     const dealContext = (decision: Decision) => {
       const link = dealLinks.get(decision.id);
       return link ? `Deal · ${link.title} · ${link.line}` : undefined;
@@ -976,7 +978,8 @@ export default async function InvoicesPage({ params, searchParams }: InvoicePage
       const invoice = invoicesById.get(decision.id);
       const facts = waiting.get(decision.id);
       if (!invoice || !facts) return receiptFor(decision);
-      return (
+      return withWalrus(
+        decision,
         <WaitingPayableAction
           orgSlug={slug}
           invoice={{ id: invoice.id, counterpartyName: invoice.counterparty_name, counterpartyId: invoice.counterparty_id, status: invoice.status, ...facts.onFile }}
