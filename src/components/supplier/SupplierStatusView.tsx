@@ -2,7 +2,9 @@ import { CircleCheck, Clock3, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { Eyebrow } from "@/components/ui/Eyebrow";
+import { WalrusRecordLinks } from "@/components/WalrusRecordLinks";
 import type { Standing, SupplierBillView, SupplierStatusView as View } from "@/lib/supplier-status/model";
+import type { WalrusRecordsView } from "@/lib/walrus/read";
 
 /**
  * A supplier's payment status (docs/superpowers/specs/2026-10-18-supplier-status-design.md V2, V5): what is still to be
@@ -19,7 +21,8 @@ const TONE: Record<Standing, "neutral" | "agent" | "proof"> = {
   paid: "proof",
 };
 
-export function SupplierStatusView({ view }: { view: View }) {
+/** `walrus`: each bill's records on Walrus, by bill id, shown under it (Walrus records WR7); none when not stored. */
+export function SupplierStatusView({ view, walrus = {} }: { view: View; walrus?: Record<string, WalrusRecordsView> }) {
   return (
     <article className="space-y-8" aria-labelledby="supplier-status-title">
       <header className="space-y-2">
@@ -63,7 +66,7 @@ export function SupplierStatusView({ view }: { view: View }) {
           <ul className="space-y-3">
             {view.open.map((bill, index) => (
               <li key={bill.id}>
-                <Bill bill={bill} headingId={`open-bill-${index + 1}`} />
+                <Bill bill={bill} headingId={`open-bill-${index + 1}`} walrus={walrus[bill.id]} />
               </li>
             ))}
           </ul>
@@ -78,7 +81,7 @@ export function SupplierStatusView({ view }: { view: View }) {
           <ul className="space-y-3">
             {view.paid.map((bill, index) => (
               <li key={bill.id}>
-                <Bill bill={bill} headingId={`paid-bill-${index + 1}`} />
+                <Bill bill={bill} headingId={`paid-bill-${index + 1}`} walrus={walrus[bill.id]} />
               </li>
             ))}
           </ul>
@@ -102,7 +105,7 @@ export function SupplierStatusView({ view }: { view: View }) {
   );
 }
 
-function Bill({ bill, headingId }: { bill: SupplierBillView; headingId: string }) {
+function Bill({ bill, headingId, walrus }: { bill: SupplierBillView; headingId: string; walrus?: WalrusRecordsView }) {
   return (
     <article aria-labelledby={headingId} className="rounded-2xl border border-line bg-surface p-5 shadow-flat sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -125,6 +128,7 @@ function Bill({ bill, headingId }: { bill: SupplierBillView; headingId: string }
           </a>
         </p>
       )}
+      {walrus && <WalrusRecordLinks records={walrus} className="mt-3" />}
     </article>
   );
 }

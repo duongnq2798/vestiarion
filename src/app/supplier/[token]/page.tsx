@@ -63,7 +63,7 @@ export default async function SupplierStatusPage({ params }: SupplierStatusPageP
           ) : read.state === "dead" ? (
             <EmptyState icon={<Unlink />} titleAs="h1" title="This link no longer works. Ask the business that sent it for a new one." />
           ) : (
-            <SupplierStatusView view={read.view} />
+            <SupplierStatusView view={read.view} walrus={read.walrus} />
           )}
       </PublicMain>
       <SiteFooter compact loop="supplier_status" networkLabel={read.state === "live" ? networkProfile(read.network).label : undefined} />
