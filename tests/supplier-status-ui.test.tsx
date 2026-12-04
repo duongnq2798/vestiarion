@@ -76,4 +76,22 @@ describe("SupplierStatusView", () => {
     expect(text).toContain("Pinecrest Studio pays its bills through Vestiarion , an AI agent for bills and payments.");
     expect(html).toContain('href="/?from=supplier-status"');
   });
+
+  it("shows a bill's records on Walrus under it, and none where none is stored (Walrus records WR7)", () => {
+    expect(html).not.toContain("Stored on Walrus");
+    const blob = "R4hsZGQ1oCktdzegB6HnI6Mi28S2nqOPHxK-W7_4BUk";
+    const digest = "8xTq1d3P7kSxZbM5eYQhW2RtNv4uJcLmA9gHfKpE6oD";
+    const stored = { blobId: blob, suiDigest: digest, storedAt: "2026-10-17T21:45:00Z" };
+    const withRecords = renderToStaticMarkup(
+      <SupplierStatusView
+        view={view}
+        walrus={{ paid: { network: "testnet", invoice: stored, receipt: { ...stored, txHash: "0x1adfad848f00fdadf7021ba1f1ac30505146c40c220eac8cbca36cfc479e3a7b" } } }}
+      />
+    );
+    expect(withRecords.match(/Stored on Walrus/g)).toHaveLength(1);
+    expect(withRecords).toContain(`href="https://aggregator.walrus-testnet.walrus.space/v1/blobs/${blob}"`);
+    expect(withRecords).toContain(">Payout receipt<");
+    // Under the paid bill, after its transaction, never under the held one.
+    expect(withRecords.indexOf("Stored on Walrus")).toBeGreaterThan(withRecords.indexOf("CC-2026-1024 production database backups"));
+  });
 });

@@ -18,6 +18,9 @@ const HELD = "6d0f3a2e-8c1b-4f7a-9e6d-0000000001b1";
 const PAID = "6d0f3a2e-8c1b-4f7a-9e6d-0000000001b2";
 const SENDING = "6d0f3a2e-8c1b-4f7a-9e6d-0000000001b3";
 const TX = "0x1adfad848f00fdadf7021ba1f1ac30505146c40c220eac8cbca36cfc479e3a7b";
+const INVOICE_BLOB = "M4hsZGQ1oCktdzegB6HnI6Mi28S2nqOPHxK-W7_4BUk";
+const RECEIPT_BLOB = "R4hsZGQ1oCktdzegB6HnI6Mi28S2nqOPHxK-W7_4BUk";
+const DIGEST = "8xTq1d3P7kSxZbM5eYQhW2RtNv4uJcLmA9gHfKpE6oD";
 const config = configFromEnv({ NEXT_PUBLIC_SUPABASE_URL: "https://tests.supabase.invalid", SUPABASE_SERVICE_ROLE_KEY: "k" });
 
 const { rpc, scopes, tenant, shadow } = vi.hoisted(() => ({
@@ -88,6 +91,14 @@ beforeEach(() => {
         ],
       };
     }
+    if (r.path === "/rest/v1/walrus_records") {
+      return {
+        body: [
+          { invoice_id: PAID, kind: "invoice", blob_id: INVOICE_BLOB, sui_digest: DIGEST, stored_at: "2026-10-17T09:00:00Z", tx_hash: null },
+          { invoice_id: PAID, kind: "receipt", blob_id: RECEIPT_BLOB, sui_digest: DIGEST, stored_at: "2026-10-17T21:45:00Z", tx_hash: TX },
+        ],
+      };
+    }
     throw new Error(`unexpected request ${r.method} ${r.path}`);
   };
 });
@@ -146,6 +157,17 @@ describe("readSupplierStatus", () => {
     ]);
     expect(read.view.stillToBePaid).toEqual(["185.00 USDC"]);
     expect(read.view.simulated).toBe(false);
+    // The bills' records on Walrus, read in the same scope, for the bills shown (Walrus records WR7).
+    const walrusRead = requests.find((request) => request.path === "/rest/v1/walrus_records");
+    expect(walrusRead?.params.get("org_id")).toBe(`eq.${ORG}`);
+    expect(walrusRead?.params.get("status")).toBe("eq.stored");
+    expect(read.walrus).toEqual({
+      [PAID]: {
+        network: "testnet",
+        invoice: { blobId: INVOICE_BLOB, suiDigest: DIGEST, storedAt: "2026-10-17T09:00:00Z" },
+        receipt: { blobId: RECEIPT_BLOB, suiDigest: DIGEST, storedAt: "2026-10-17T21:45:00Z", txHash: TX },
+      },
+    });
     // Nothing of the workspace's ids reaches the page.
     expect(JSON.stringify(read.view)).not.toContain(ORG);
     expect(JSON.stringify(read.view)).not.toContain(SUPPLIER);

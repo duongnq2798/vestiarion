@@ -4,6 +4,7 @@ import { withOrg } from "../dal/scope";
 import { networkOf, type Network } from "../network";
 import { homeChain } from "../payee-chains";
 import { readShadowMode } from "../shadow-mode";
+import { walrusRecordsOf, type WalrusRecordsView } from "../walrus/read";
 import { buildSupplierStatus, OPEN_PAYABLE_STATUSES, RECENT_PAID_DAYS, RECENT_PAID_MAX, type SupplierBillIn, type SupplierStatusView } from "./model";
 import { supplierStatusTokenHash } from "./token";
 
@@ -53,7 +54,8 @@ export type SupplierStatusRead =
   | { state: "expired"; expiresAt: string }
   /** The workspace is in shadow mode: it pays its bills its own way, so the page shows none (V8). */
   | { state: "unavailable" }
-  | { state: "live"; view: SupplierStatusView; network: Network; sandbox: boolean };
+  /** `walrus`: each shown bill's records on Walrus, by bill id, where the workspace stores them (Walrus records WR7). */
+  | { state: "live"; view: SupplierStatusView; network: Network; sandbox: boolean; walrus: Record<string, WalrusRecordsView> };
 
 type InvoiceRow = {
   id: string;
@@ -160,6 +162,8 @@ export async function readSupplierStatus(token: string, now: number = Date.now()
       bills: input,
       explorerTx: homeChain(network).explorerTx,
     });
-    return { state: "live" as const, view, network, sandbox: link.mode !== "live" };
+    // The bills' public records on Walrus, best effort: the same links the business sees on each bill. A sandbox has none.
+    const walrus = link.mode === "live" ? Object.fromEntries(await walrusRecordsOf(ids)) : {};
+    return { state: "live" as const, view, network, sandbox: link.mode !== "live", walrus };
   });
 }

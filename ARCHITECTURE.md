@@ -3843,10 +3843,11 @@ the same record without Vestiarion. The invoice's file is never stored: only its
   with the error, the key scrubbed. A failed or stale (10 minutes) row is taken again by compare-and-set on its attempts,
   three in all. A receipt waits for its bill's invoice record. Three writes a run at most; a sandbox writes none.
   Each stored record is signed as `walrus_record_stored`.
-- **Where it shows** (`src/lib/walrus/read.ts`, `WalrusRecordLinks`). The bill's card reads its rows under RLS; the shared
-  receipt and the payee's page read them through `walrus_records_by_receipt_token` and `walrus_records_by_payee_link`,
-  service-role functions keyed by their link's hash, valid exactly while the link is. Every read is best effort: before
-  0151 the pages show no line.
+- **Where it shows** (`src/lib/walrus/read.ts`, `WalrusRecordLinks`). The bill's card reads its rows under RLS, and so
+  does a supplier's payment status page (`readSupplierStatus`), inside the workspace scope its link opens, for the
+  bills it shows; the shared receipt and the payee's page read them through `walrus_records_by_receipt_token` and
+  `walrus_records_by_payee_link`, service-role functions keyed by their link's hash, valid exactly while the link is.
+  Every read is best effort: before 0151 the pages show no line.
 
 ## Bank payouts (BlindPay)
 
