@@ -1,0 +1,61 @@
+A paid bill matters to two parties: you, who paid it, and the payee, who was paid. Both usually read it from Vestiarion. With bill records on Walrus turned on, each bill also leaves two small public records on [Walrus](https://www.walrus.xyz), a storage network where a file is addressed by its own content. Either side can open them without an account, and without Vestiarion.
+
+It works for a workspace on Arc testnet and on Arc mainnet: the payments are the workspace's own, and the records are stored on Walrus testnet either way. It is off by default. Turn it on only if your payees' names, addresses and amounts may be public.
+
+## What is stored
+
+Two JSON records per payable bill, written through the deployment's [Morse](https://docs.morsecms.xyz) publication on Walrus testnet:
+
+- **Invoice record**, once the bill is added: the bill's id, your workspace's name, the payee's name, the invoice number, the amount, the currency, the due date, the network you pay on, and, when the bill was read from a document, the document's kind and its SHA-256 fingerprint.
+- **Payout receipt**, once the payment is confirmed on Arc: the bill's id, the payment's id, the amount and token paid, the payee's name and address, the chain, the Arc transaction and its explorer link, when it was paid, and the invoice record's Walrus blob id, so one link leads to both.
+
+The invoice's file itself is never stored, on Walrus or in Vestiarion: only its fingerprint. Anyone holding the PDF can hash it and compare.
+
+<Callout kind="important" title="Public, and kept">
+Anything stored on Walrus is public to anyone who has its link, for as long as it is kept: up to 53 days on Walrus testnet, the longest Walrus keeps a blob. A record is addressed by its own hash, so it cannot be changed. Turning records off stores no new ones; those already stored stay until they expire.
+</Callout>
+
+## 1. Turn it on
+
+In **Settings**, under **Bill records on Walrus**, choose **On** and press **Save**. Only an owner can change it. From then on, every payable bill added gets its invoice record, and every payout confirmed for one of them gets its receipt. Bills added before you turned it on are never written.
+
+The section says "Not set up on this deployment." when the deployment has no Morse publication. On a self-hosted deployment, see [Set it up](#set-it-up) below.
+
+## 2. See where a record is
+
+A record is written within a minute or so: by the agent's next cycle, which starts within seconds of a bill being added, and right after a person pays a bill. Once stored, a **Stored on Walrus** line shows:
+
+- on the bill's card in **Bills & receivables**, beside its receipt;
+- on the bill's [shared receipt](/docs/guides/evidence-and-receipts), as **On Walrus**;
+- on the payee's own page, under the transaction it was paid by.
+
+**Invoice record** and **Payout receipt** each open the record's bytes on Walrus's public aggregator. **Sui tx** opens the Sui transaction that stored it in the Morse publication.
+
+## 3. Check a record by hand
+
+A record is plain JSON. To check one without Vestiarion:
+
+1. Open its link, `https://aggregator.walrus-testnet.walrus.space/v1/blobs/<blob id>`, or fetch it with any HTTP client.
+2. Compare its amount, payee address and transaction with the payment on the [Arc explorer](https://explorer.testnet.arc.io).
+3. For the invoice record, compute the SHA-256 of the invoice's PDF (`sha256sum invoice.pdf`, or `Get-FileHash invoice.pdf` in PowerShell) and compare it with `document.sha256`.
+4. For the receipt, open `invoiceRecord.blobId` the same way: it is the invoice record the payment was for.
+
+Each stored record is also in your workspace's signed ledger, as `walrus_record_stored` with its blob id and Sui transaction, so the [audit export](/docs/guides/audit-export) carries it too.
+
+## What it does not do
+
+- It never pays, holds or changes a bill. A failed write is tried again by a later run, up to three times, and never stops a payment.
+- A sandbox workspace stores nothing: its payments are simulated.
+- Receivables, contractor milestones and payouts to other chains get no records yet.
+
+## Set it up
+
+A self-hosted deployment needs one Sui key on testnet, with testnet SUI for gas and WAL for storage, and one Morse publication. `npm run walrus:setup` does each step and writes what it makes into `.env.local`, never printing the key:
+
+1. `npm run walrus:setup -- keygen` makes the key and prints its address.
+2. Fund the address with testnet SUI from the [Sui faucet](https://faucet.sui.io).
+3. `npm run walrus:setup -- get-wal 0.5` exchanges 0.5 SUI for WAL at Walrus's testnet exchange.
+4. `npm run walrus:setup -- init` creates the publication, with its `invoices`, `receipts` and `checks` collections.
+5. `npm run walrus:setup -- check` writes a small record and reads it back from the aggregator.
+
+Then set `MORSE_PRIVATE_KEY`, `MORSE_PUBLICATION_ID` and `MORSE_PUBLISHER_CAP_ID` on the deployment, and run migration 0151. `MORSE_EPOCHS` sets how long each record is kept, 1 to 53 epochs (a testnet epoch is about a day).

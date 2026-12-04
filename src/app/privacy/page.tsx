@@ -710,6 +710,28 @@ export default function PrivacyPage() {
         </ul>
       </LegalSection>
 
+      <LegalSection id="walrus-records" title="Bill records on Walrus">
+        <p>
+          When an owner turns on bill records on Walrus in Settings, Vestiarion stores two small records of each payable bill added from then on, on
+          Walrus testnet, a public storage network: an invoice record when the bill is added, and a payout receipt once it is paid on Arc. It is off
+          by default.
+        </p>
+        <ul>
+          <li>
+            The invoice record holds the workspace&apos;s name, the payee&apos;s name, the invoice number, the amount, the currency, the due date and,
+            when the bill was read from a document, the document&apos;s kind and SHA-256. The invoice&apos;s file itself is never stored.
+          </li>
+          <li>
+            The payout receipt holds the amount and token paid, the payee&apos;s name and wallet address, the Arc transaction, when it was paid, and the
+            invoice record&apos;s address on Walrus.
+          </li>
+          <li>
+            Anyone with a record&apos;s link can read it, for as long as Walrus keeps it (up to 53 days on testnet), and it cannot be changed. Turning
+            records off stores no new ones. Deleting the workspace removes Vestiarion&apos;s copy of where they are, not the records on Walrus.
+          </li>
+        </ul>
+      </LegalSection>
+
       <LegalSection id="vendor-documents" title="A vendor's page for a missing document">
         <p>
           When an owner turns on vendor requests in Settings, and a bill waits for its purchase order or goods receipt, Vestiarion emails the bill&apos;s

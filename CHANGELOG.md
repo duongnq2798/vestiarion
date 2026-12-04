@@ -12,6 +12,16 @@ Integrators: changes to the API (`/api/v1`) and webhooks are listed, entry by en
 
 ## [Unreleased]
 
+### Added
+
+- **Bill records on Walrus.** An owner can turn on, in Settings, a public record of each payable bill on Walrus
+  testnet, written through Morse: an invoice record when the bill is added (payee, amount, due date, invoice number and
+  the document's SHA-256, never the document), and a payout receipt once it is paid on Arc (the transaction, the payee's
+  address and the invoice record's blob id). A "Stored on Walrus" line links both from the bill's card, its shared
+  receipt and the payee's page, so either side can open the same record without Vestiarion; each stored record is also
+  signed into the ledger as `walrus_record_stored`. Off by default. Needs migration 0151 and the deployment's Morse
+  publication (`npm run walrus:setup`). Guide: [Keep bill records on Walrus](https://www.vestiarion.xyz/docs/guides/walrus-records).
+
 ### Fixed
 
 - **The escrow contract refuses a refund date that is not in the future, and itself as the payee.** A security review

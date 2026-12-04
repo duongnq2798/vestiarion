@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Hash } from "@/components/vx/Primitives";
+import { WalrusRecordLinks } from "@/components/WalrusRecordLinks";
 import { canonicalJson } from "@/lib/canonical-json";
 import { chainById, homeChain, networkOfChain } from "@/lib/payee-chains";
 import type { ReceiptView as ReceiptViewData } from "@/lib/platform/receipts";
@@ -11,6 +12,7 @@ import type { ReceiptFacts } from "@/lib/receipts/facts";
 import { receiptAmounts } from "@/lib/receipts/amounts";
 import { receiptStatus, receiptTime } from "@/lib/receipts/status";
 import type { EntryCheck } from "@/lib/receipts/verify";
+import type { WalrusRecordsView } from "@/lib/walrus/read";
 import { BrowserCheck } from "./BrowserCheck";
 import { SavePdfButton } from "./SavePdfButton";
 
@@ -50,7 +52,7 @@ function sentence(check: EntryCheck, passed: string): string {
   return check.ok === true ? passed : check.reason;
 }
 
-export function ReceiptView({ view }: { view: ReceiptViewData }) {
+export function ReceiptView({ view, walrus = null }: { view: ReceiptViewData; walrus?: WalrusRecordsView | null }) {
   const { facts, entry, checks } = view;
   const chain = chainById(facts.chain);
   // Three answers, not two: every check passes; one did not pass; or one could not be made just now (review #10).
@@ -104,6 +106,15 @@ export function ReceiptView({ view }: { view: ReceiptViewData }) {
               <dt className="mt-2 text-ink-3 first:mt-0 sm:mt-0">{`Burn on ${homeChain(networkOfChain(facts.chain)).label}`}</dt>
               <dd>
                 <Hash value={facts.sourceTxHash} href={`${homeChain(networkOfChain(facts.chain)).explorerTx}${facts.sourceTxHash}`} />
+              </dd>
+            </>
+          )}
+          {/* The bill's records on Walrus, where its workspace stores them (Walrus records WR7): the same copy the business has. */}
+          {walrus && (
+            <>
+              <dt className="mt-2 text-ink-3 first:mt-0 sm:mt-0">On Walrus</dt>
+              <dd>
+                <WalrusRecordLinks records={walrus} />
               </dd>
             </>
           )}

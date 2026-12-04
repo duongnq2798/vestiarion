@@ -177,6 +177,8 @@ export const PLATFORM_RPCS = [
   // A payee link made with its options, closing an earlier link's invoice, and the invoice a payee sends (0133, payee invoice link P1, P4-P6).
   "create_payee_link_with_options", "close_payee_invoice_intake", "submit_payee_invoice",
   "payment_receipt_by_token", "report_share_by_token", "pay_link_preview", "enable_usyc_reserve", "payee_history",
+  // A shared receipt's and a payee link's bill records on Walrus (0151, Walrus records WR7).
+  "walrus_records_by_receipt_token", "walrus_records_by_payee_link",
   "telegram_claim_code", "telegram_activate", "slack_link_member",
   "growth_team_member", "growth_workspaces", "growth_update_lead", "growth_import_leads", "record_org_attribution",
   "growth_decision_reasons",

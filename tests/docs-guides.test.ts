@@ -39,6 +39,7 @@ type GuideSlug =
   | "guides/customer-discounts"
   | "guides/more-time"
   | "guides/vendor-documents"
+  | "guides/walrus-records"
   | "guides/get-paid"
   | "guides/telegram"
   | "guides/slack"
@@ -1847,6 +1848,25 @@ const QUOTED: Record<GuideSlug, Array<readonly [string, string, string?]>> = {
     ["Paid 2 bills in one Arc transaction.", "src/lib/commands/payables.ts", "Paid ${size} bills in one Arc transaction."],
     ["View transaction", APPROVE_SELECTION_DIALOG],
     ["approvedTogether", "src/lib/agent/approvals.ts"],
+  ],
+  "guides/walrus-records": [
+    // Bill records on Walrus (Walrus records WR3-WR7).
+    ["Bill records on Walrus", "src/components/WalrusRecordsPanel.tsx"],
+    ["Not set up on this deployment.", "src/components/WalrusRecordsPanel.tsx"],
+    ["Stored on Walrus", "src/components/WalrusRecordLinks.tsx"],
+    ["Invoice record", "src/components/WalrusRecordLinks.tsx"],
+    ["Payout receipt", "src/components/WalrusRecordLinks.tsx"],
+    ["Sui tx", "src/components/WalrusRecordLinks.tsx"],
+    ["On Walrus", "src/components/receipt/ReceiptView.tsx"],
+    ["walrus_record_stored", "src/lib/walrus/sweep.ts"],
+    ["invoiceRecord", "src/lib/walrus/records.ts"],
+    ["https://aggregator.walrus-testnet.walrus.space", "src/lib/walrus/links.ts"],
+    ["MORSE_PRIVATE_KEY", "src/lib/walrus/settings.ts"],
+    ["MORSE_PUBLICATION_ID", "src/lib/walrus/settings.ts"],
+    ["MORSE_PUBLISHER_CAP_ID", "src/lib/walrus/settings.ts"],
+    ["MORSE_EPOCHS", "src/lib/walrus/settings.ts"],
+    ["npm run walrus:setup -- keygen", "scripts/walrus-setup.ts"],
+    ["get-wal 0.5", "scripts/walrus-setup.ts"],
   ],
   "guides/get-paid": [
     ["Your address", PAYEE_STEPS],
@@ -4065,6 +4085,7 @@ const MIN_QUOTED: Record<GuideSlug, number> = {
   "guides/customer-discounts": 20,
   "guides/more-time": 20,
   "guides/vendor-documents": 20,
+  "guides/walrus-records": 12,
   "guides/get-paid": 20,
   "guides/telegram": 20,
   "guides/slack": 20,
