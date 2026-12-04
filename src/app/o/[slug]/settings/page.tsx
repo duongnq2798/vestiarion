@@ -28,6 +28,9 @@ import DiscordPanel from "@/components/DiscordPanel";
 import TwoApprovalsPanel from "@/components/TwoApprovalsPanel";
 import PayeeLockPanel from "@/components/PayeeLockPanel";
 import DocumentRequestsPanel from "@/components/DocumentRequestsPanel";
+import { readWalrusRecordsSetting } from "@/lib/walrus/setting";
+import { walrusSettingsFromEnv } from "@/lib/walrus/settings";
+import WalrusRecordsPanel from "@/components/WalrusRecordsPanel";
 import EarnedVendorsPanel from "@/components/EarnedVendorsPanel";
 import { readDocumentChecksStatus } from "@/lib/document-requests/setting";
 import { readEarnedVendorRule } from "@/lib/earned-vendors-store";
@@ -223,7 +226,7 @@ export default async function SettingsPage({
     // The payee lock (payee lock PL1), asking vendors for missing documents (document requests ER1) and the rule for
     // earned vendors (earned vendors AL11), read together; best effort, like two approvals: a section that cannot be
     // read is left out.
-    const [payeeLock, documentRequests, earnedRule] = await Promise.all([
+    const [payeeLock, documentRequests, earnedRule, walrusRecords] = await Promise.all([
       readPayeeLockStatus(db()).catch((error: unknown) => {
         console.error("settings: payee lock not loaded", error instanceof Error ? error.message : error);
         return null;
@@ -234,6 +237,11 @@ export default async function SettingsPage({
       }),
       readEarnedVendorRule(db()).catch((error: unknown) => {
         console.error("settings: earned vendors not loaded", error instanceof Error ? error.message : error);
+        return null;
+      }),
+      // Bill records on Walrus (Walrus records WR4), read with them.
+      readWalrusRecordsSetting(db()).catch((error: unknown) => {
+        console.error("settings: walrus records not loaded", error instanceof Error ? error.message : error);
         return null;
       }),
     ]);
@@ -679,6 +687,19 @@ export default async function SettingsPage({
             title: "Ask vendors for missing documents",
             content: documentRequests ? (
               <DocumentRequestsPanel orgSlug={slug} status={documentRequests} canChange={can(membership.role, "approval.policy")} />
+            ) : null,
+          },
+          {
+            // An owner's switch for storing each bill's invoice record and payout receipt on Walrus, publicly (Walrus records WR4).
+            id: "walrus-records-title",
+            title: "Bill records on Walrus",
+            content: walrusRecords ? (
+              <WalrusRecordsPanel
+                orgSlug={slug}
+                status={walrusRecords}
+                available={walrusSettingsFromEnv() !== null}
+                canChange={can(membership.role, "approval.policy")}
+              />
             ) : null,
           },
           { id: "ledger-key-title", title: "Ledger signing key", content: <LedgerKeyPanel orgSlug={slug} status={ledgerKey} canAdminister={canAdminister} /> },

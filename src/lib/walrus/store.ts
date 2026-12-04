@@ -1,4 +1,3 @@
-import "server-only";
 import { WALRUS_BLOB_ID, recordBytes, type InvoiceRecord, type PayoutReceipt } from "./records";
 import { morseWriter, type MorseWriterFactory, type StoredBlob, type WalrusCollection } from "./morse";
 import type { WalrusSettings } from "./settings";

@@ -37,6 +37,7 @@ import { usycSubscriptionsOpen } from "../circle/usyc";
 import { networkRpcUrl } from "../circle/arcFees";
 import { budgetGate, countedUsdc, exceedsBudget, HELD_FOR_BUDGET, type BudgetGate, type BudgetRoom } from "./outflow-budget";
 import { sendPaymentNotices } from "../payment-notices";
+import { storeWalrusRecords, walrusRecordLines } from "../walrus/sweep";
 import { sendAgentDecisions } from "../telegram/notify";
 import { sendSlackDecisions } from "../slack/notify";
 import { sendDiscordWaiting } from "../discord/notify";
@@ -5017,6 +5018,13 @@ async function executeCycle(ctx: CycleContext): Promise<CycleResult> {
   lines.push(...(await sendPaymentNotices()));
   // And the pull request a milestone was paid for, where the workspace connected GitHub (GitHub App design G4).
   lines.push(...(await sendPullRequestComments()));
+  // And the bills' invoice records and payout receipts on Walrus, where the workspace turned them on (Walrus records
+  // WR6). A failure here is logged and never fails the stage: the notices above already went.
+  try {
+    lines.push(...walrusRecordLines(await storeWalrusRecords()));
+  } catch (error) {
+    lines.push({ domain: "system", message: `Walrus records not stored: ${messageOf(error)}` });
+  }
   });
 
   await stage("telegram", async () => {
