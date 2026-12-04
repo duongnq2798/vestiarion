@@ -46,7 +46,8 @@
     "postman:build": "tsx scripts/postman-build.ts",
     "cli:build": "tsc -p cli/tsconfig.json",
     "cli:pack": "tsx scripts/cli-pack.ts",
-    "n8n:pack": "tsx scripts/n8n-pack.ts"
+    "n8n:pack": "tsx scripts/n8n-pack.ts",
+    "walrus:setup": "tsx scripts/walrus-setup.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",
