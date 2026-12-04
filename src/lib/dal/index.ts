@@ -98,6 +98,8 @@ export const TENANT_TABLES = [
   "google_drive_folders",
   // The Jira issues milestones are linked to (migration 0149, Jira acceptance JR5, JR6).
   "jira_issue_links",
+  // The bills' invoice records and payout receipts stored on Walrus (migration 0151, Walrus records WR5).
+  "walrus_records",
 ] as const;
 export type TenantTable = (typeof TENANT_TABLES)[number];
 

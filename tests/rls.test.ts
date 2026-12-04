@@ -82,6 +82,8 @@ const KEEP_UPDATE: Record<string, { column: string; expr: string }> = {
   linear_issue_links: { column: "read_error", expr: "'changed'" },
   // And a Jira issue (0149).
   jira_issue_links: { column: "read_error", expr: "'changed'" },
+  // A bill's record on Walrus is claimed, stored or failed, never deleted by a tenant (0151).
+  walrus_records: { column: "last_error", expr: "'changed'" },
   // A customer's statement link is stopped, and what the customer said is closed, never deleted (0109).
   customer_portal_links: { column: "revoked_at", expr: "now()" },
   customer_requests: { column: "outcome", expr: "'resolved'" },
