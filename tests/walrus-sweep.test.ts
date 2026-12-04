@@ -146,7 +146,8 @@ function fake(options: {
         const attempts = request.params.get("attempts");
         if (!row || (attempts && `eq.${row.attempts}` !== attempts)) return { body: [] };
         Object.assign(row, request.body as Record<string, unknown>);
-        return { body: [{ id: row.id }] };
+        // As PostgREST answers: rows only to an update that asks for them; supabase-js reads no body as null data.
+        return { body: request.params.has("select") ? [{ id: row.id }] : null };
       }
     }
     if (request.path === "/rest/v1/rpc/append_ledger_entry") {
