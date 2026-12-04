@@ -46,10 +46,12 @@
     "postman:build": "tsx scripts/postman-build.ts",
     "cli:build": "tsc -p cli/tsconfig.json",
     "cli:pack": "tsx scripts/cli-pack.ts",
-    "n8n:pack": "tsx scripts/n8n-pack.ts"
+    "n8n:pack": "tsx scripts/n8n-pack.ts",
+    "walrus:setup": "tsx scripts/walrus-setup.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",
+    "@arcadiasystems/morse-sdk": "0.11.0",
     "@circle-fin/app-kit": "^1.22.0",
     "@circle-fin/developer-controlled-wallets": "^10.8.1",
     "@circle-fin/earn-kit": "^1.7.0",
@@ -59,6 +61,9 @@
     "@mdx-js/loader": "^3.1.1",
     "@mdx-js/react": "^3.1.1",
     "@modelcontextprotocol/server": "2.4.0",
+    "@mysten/seal": "1.5.2",
+    "@mysten/sui": "2.38.0",
+    "@mysten/walrus": "1.2.37",
     "@next/mdx": "16.4.6",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "^2.119.0",

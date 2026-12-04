@@ -5,9 +5,10 @@ import { PublicMain } from "@/components/public/PublicMain";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SiteFooter, SiteHeader } from "@/components/vx/SiteChrome";
 import { homeChain, networkOfChain } from "@/lib/payee-chains";
-import { payeeLinkSimulates, payeeLinkStatus } from "@/lib/platform/payee-links";
+import { payeeLinkHash, payeeLinkSimulates, payeeLinkStatus } from "@/lib/platform/payee-links";
 import { payeeView, type PayeeLinkStatus } from "@/lib/payee-journey";
 import { linkSocialMetadata } from "@/lib/link-previews";
+import { walrusRecordsByPayeeLink } from "@/lib/walrus/read";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +45,9 @@ export default async function PayeePage({ params }: PayeePageProps) {
   }
   // Best effort: a chain mode that cannot be read leaves the page as it was.
   const simulated = status ? await payeeLinkSimulates(token) : false;
+  // The paid bills' records on Walrus, where the business stores them (Walrus records WR7); best effort.
+  const linkHash = status ? payeeLinkHash(token) : null;
+  const walrus = linkHash ? Object.fromEntries(await walrusRecordsByPayeeLink(linkHash)) : {};
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -54,7 +58,7 @@ export default async function PayeePage({ params }: PayeePageProps) {
         ) : !status ? (
           <EmptyState icon={<Unlink />} titleAs="h1" title="This link is no longer valid. Ask the business that sent it for a new one." />
         ) : (
-          <PayeeJourney token={token} status={payeeView(status)} simulated={simulated} today={new Date().toISOString().slice(0, 10)} />
+          <PayeeJourney token={token} status={payeeView(status)} simulated={simulated} today={new Date().toISOString().slice(0, 10)} walrus={walrus} />
         )}
       </PublicMain>
       <SiteFooter compact loop="payee_link" networkLabel={status ? homeChain(networkOfChain(status.chain)).label : undefined} />

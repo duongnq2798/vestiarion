@@ -70,6 +70,7 @@ export const PAGE_LOADERS: Record<string, () => Promise<MdxModule>> = {
   "guides/more-time": () => import("../../../content/docs/guides/more-time.mdx"),
   "guides/vendor-documents": () => import("../../../content/docs/guides/vendor-documents.mdx"),
   "guides/supplier-status": () => import("../../../content/docs/guides/supplier-status.mdx"),
+  "guides/walrus-records": () => import("../../../content/docs/guides/walrus-records.mdx"),
   "guides/get-paid": () => import("../../../content/docs/guides/get-paid.mdx"),
   "guides/telegram": () => import("../../../content/docs/guides/telegram.mdx"),
   "guides/email-invoices": () => import("../../../content/docs/guides/email-invoices.mdx"),

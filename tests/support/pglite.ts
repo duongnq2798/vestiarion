@@ -131,6 +131,7 @@ export const TENANT_TABLES = [
   "linear_issue_links",
   "google_drive_folders",
   "jira_issue_links",
+  "walrus_records",
 ] as const;
 
 export interface SeededRows {
@@ -456,6 +457,8 @@ export async function seedOrgRows(db: PGlite, orgId: string, tag: string): Promi
     "insert into inbox_emails (org_id, source, drive_file_id, file_name, status) values ($1, 'google_drive', $2, 'northwind-inv-2207.pdf', 'ready')",
     [orgId, `1Fi1e${tag}AbCdEfGhIjKlMnOpQrStUvWx`]
   );
+  // A bill's invoice record, claimed for Walrus and not written yet (0151).
+  await db.query("insert into walrus_records (org_id, invoice_id, kind) values ($1, $2, 'invoice')", [orgId, invoiceId]);
   // A member's checklist mark: Approvals opened while a bill waited there (0114).
   await db.query("insert into onboarding_marks (org_id, user_id, mark) values ($1, $2, 'approvals_opened')", [orgId, approver]);
   // A reason a member gave for rejecting a bill (0120).

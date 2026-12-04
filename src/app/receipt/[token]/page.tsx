@@ -7,6 +7,8 @@ import { SiteFooter, SiteHeader } from "@/components/vx/SiteChrome";
 import { homeChain, networkOfChain } from "@/lib/payee-chains";
 import { readReceipt, type ReceiptView as ReceiptViewData } from "@/lib/platform/receipts";
 import { linkSocialMetadata } from "@/lib/link-previews";
+import { receiptTokenHash } from "@/lib/receipts/token";
+import { walrusRecordsByReceiptToken } from "@/lib/walrus/read";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +38,9 @@ export default async function ReceiptPage({ params }: ReceiptPageProps) {
     console.error("receipt read failed");
     failed = true;
   }
+  // Its bill's records on Walrus, when its workspace stores them (Walrus records WR7); best effort.
+  const tokenHash = view ? receiptTokenHash(token) : null;
+  const walrus = tokenHash ? await walrusRecordsByReceiptToken(tokenHash) : null;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -49,7 +54,7 @@ export default async function ReceiptPage({ params }: ReceiptPageProps) {
           ) : !view ? (
             <EmptyState icon={<Unlink />} titleAs="h1" title="This receipt link is no longer valid." />
           ) : (
-            <ReceiptView view={view} />
+            <ReceiptView view={view} walrus={walrus} />
           )}
       </PublicMain>
       <div className="print:hidden">

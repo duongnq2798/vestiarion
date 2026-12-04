@@ -21,6 +21,7 @@ import { NewMenu } from "@/components/bills/NewMenu";
 import type { BillRowItem, ListData } from "@/components/bills/types";
 import { PayLinkControl } from "@/components/PayLinkControl";
 import { ReceiptControl } from "@/components/ReceiptControl";
+import { WalrusRecordLinks } from "@/components/WalrusRecordLinks";
 import VerdictControl from "@/components/VerdictControl";
 import { WaitingPayableAction } from "@/components/WaitingPayableAction";
 import { Callout } from "@/components/ui/Callout";
@@ -139,6 +140,7 @@ import { SupplierStatusLinks } from "@/components/supplier/SupplierStatusLinks";
 import { listSupplierLinks } from "@/lib/supplier-status/links";
 import { supplierLinkRows } from "@/lib/supplier-status/model";
 import { termRequestsView } from "@/lib/terms/requests";
+import { walrusRecordsOf } from "@/lib/walrus/read";
 
 export const dynamic = "force-dynamic";
 
@@ -845,7 +847,7 @@ export default async function InvoicesPage({ params, searchParams }: InvoicePage
         };
       }
     })();
-    const [{ shownDecisions, shareable, shared }, linkStates, collections, members, firstPayments, capturers, tabParts, documentRequests, documentChecks] = await Promise.all([
+    const [{ shownDecisions, shareable, shared }, linkStates, collections, members, firstPayments, capturers, tabParts, documentRequests, documentChecks, walrusRecords] = await Promise.all([
       cardsRead,
       linkStatesRead,
       collectionsRead,
@@ -855,8 +857,20 @@ export default async function InvoicesPage({ params, searchParams }: InvoicePage
       tabRead,
       documentRequestsRead,
       documentChecksRead,
+      // The bills' records on Walrus, where the workspace stores them (Walrus records WR7); best effort, none before 0151.
+      walrusRecordsOf(detailInvoices.filter((invoice) => invoice.direction === "payable").map((invoice) => invoice.id)),
     ]);
-    const receiptFor = (decision: Decision) => (shareable.has(decision.id) ? <ReceiptControl orgSlug={slug} invoiceId={decision.id} shared={shared.has(decision.id)} /> : undefined);
+    const receiptFor = (decision: Decision) => {
+      const control = shareable.has(decision.id) ? <ReceiptControl orgSlug={slug} invoiceId={decision.id} shared={shared.has(decision.id)} /> : null;
+      const onWalrus = walrusRecords.get(decision.id);
+      if (!onWalrus) return control ?? undefined;
+      return (
+        <div className="flex w-full min-w-0 flex-col gap-2">
+          {control}
+          <WalrusRecordLinks records={onWalrus} />
+        </div>
+      );
+    };
     const dealContext = (decision: Decision) => {
       const link = dealLinks.get(decision.id);
       return link ? `Deal · ${link.title} · ${link.line}` : undefined;

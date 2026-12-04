@@ -3817,6 +3817,37 @@ shows **Nudged to finish setup** from `readSentNudges` (each customer workspace'
 `growthMetrics.nudged`: came back means a real bill after a `first_bill` reminder, or a `decision_verdict` after a
 `first_verdict` one.
 
+## Bill records on Walrus
+
+Each payable bill's invoice record and payout receipt, stored as public JSON on Walrus testnet through the deployment's
+Morse publication (docs/superpowers/specs/2026-12-04-walrus-records-design.md), so the business and the payee can open
+the same record without Vestiarion. The invoice's file is never stored: only its SHA-256, as everywhere else.
+
+- **Settings** (`src/lib/walrus/settings.ts`). On when `MORSE_PRIVATE_KEY` (a `suiprivkey1` key), `MORSE_PUBLICATION_ID`
+  and `MORSE_PUBLISHER_CAP_ID` are set; testnet only; `MORSE_EPOCHS` (1 to 53, default 53) is how long a blob is kept.
+  `npm run walrus:setup` (`scripts/walrus-setup.ts`) makes the key, exchanges testnet SUI for WAL, creates the
+  publication with its `invoices`, `receipts` and `checks` collections, and writes and reads back a check record.
+- **Records** (`src/lib/walrus/records.ts`). `vestiarion.invoice-record/v1` and `vestiarion.payout-receipt/v1`, keys in a
+  fixed order and amounts as decimal strings, so the same facts are the same bytes; the receipt names the invoice
+  record's blob id. `src/lib/walrus/morse.ts` writes one with the Morse SDK's `addEntryFromBytes` (the SDK, loaded only
+  when a record is written, uploads through Walrus's testnet upload relay and adds the entry in two Sui transactions),
+  and returns the blob id, the blob's object id, the entry id and the digest. The SDK pins `@mysten/sui`,
+  `@mysten/walrus` and `@mysten/seal` to exact versions; upgrade all four together.
+- **Workspace switch** (`src/lib/walrus/setting.ts`, migration 0151). `approval_policies.walrus_records`, off by default,
+  and `walrus_records_since`, when it was last turned on; only bills added and payouts confirmed after it are written.
+  An owner's, from Settings (`WalrusRecordsPanel`), signed as `walrus_records_changed`.
+- **The sweep** (`src/lib/walrus/sweep.ts`). `storeWalrusRecords` runs in the cycle's notices stage (a failure there is
+  logged and never fails the stage) and after a person pays (`sendNoticesSoon`). A new payable starts a cycle within
+  seconds, so its invoice record follows it. It claims each record by inserting its `walrus_records` row `pending`
+  (unique on the bill for an invoice record, on the payment for a receipt), writes it, and marks it `stored` or `failed`
+  with the error, the key scrubbed. A failed or stale (10 minutes) row is taken again by compare-and-set on its attempts,
+  three in all. A receipt waits for its bill's invoice record. Three writes a run at most; a sandbox writes none.
+  Each stored record is signed as `walrus_record_stored`.
+- **Where it shows** (`src/lib/walrus/read.ts`, `WalrusRecordLinks`). The bill's card reads its rows under RLS; the shared
+  receipt and the payee's page read them through `walrus_records_by_receipt_token` and `walrus_records_by_payee_link`,
+  service-role functions keyed by their link's hash, valid exactly while the link is. Every read is best effort: before
+  0151 the pages show no line.
+
 ## Bank payouts (BlindPay)
 
 A vendor's bills paid to its bank account in Mexico, in pesos over SPEI, from the workspace's USDC

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Callout } from "@/components/ui/Callout";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { Hash, Money } from "@/components/vx/Primitives";
+import { WalrusRecordLinks } from "@/components/WalrusRecordLinks";
 import { utcDay, utcMinute } from "@/lib/copy";
 import { SIMULATED_PAYMENT } from "@/lib/capability";
 import {
@@ -28,6 +29,7 @@ import {
 import { yearAfter } from "@/lib/payee-invoice";
 import { chainById, homeChain, networkOfChain, paidAcrossChains } from "@/lib/payee-chains";
 import { passkeyWalletConfig, passkeyWalletOffered } from "@/lib/passkey-wallet";
+import type { WalrusRecordsView } from "@/lib/walrus/read";
 import PayeeInvoiceForm from "./PayeeInvoiceForm";
 import { PayeeSteps } from "./PayeeSteps";
 
@@ -65,12 +67,15 @@ export function PayeeJourney({
   refresh = true,
   simulated = false,
   today = new Date().toISOString().slice(0, 10),
+  walrus = {},
 }: {
   token: string;
   status: PayeeLinkStatus;
   refresh?: boolean;
   simulated?: boolean;
   today?: string;
+  /** The paid bills' records on Walrus, by their transaction in lowercase, where the business stores them (Walrus records WR7). */
+  walrus?: Record<string, WalrusRecordsView>;
 }) {
   // The last answer, with the read it came over. The router runs a refresh and an action one after the other (its action
   // queue, `dispatchAction` in next/dist/client/components/app-router-instance.js), so the next read was made after the
@@ -94,7 +99,7 @@ export function PayeeJourney({
         {stage === "invoice" && <InvoiceStep token={token} status={status} today={today} onSent={onSent} />}
         {stage === "confirming" && <ConfirmingStep status={status} />}
         {stage === "paying" && <PayingStep status={status} simulated={simulated} />}
-        {stage === "paid" && <PaidStep status={status} simulated={simulated} />}
+        {stage === "paid" && <PaidStep status={status} simulated={simulated} walrus={walrus} />}
         {(stage === "paying" || stage === "paid") && <InvoiceStillOpen token={token} status={status} today={today} onSent={onSent} />}
       </div>
       {refresh && waitsOnSomeone(stage) && <AutoRefresh intervalMs={PAYEE_REFRESH_MS} />}
@@ -301,7 +306,7 @@ function PayingStep({ status, simulated }: { status: PayeeLinkStatus; simulated:
   );
 }
 
-function PaidStep({ status, simulated: workspaceSimulates }: { status: PayeeLinkStatus; simulated: boolean }) {
+function PaidStep({ status, simulated: workspaceSimulates, walrus }: { status: PayeeLinkStatus; simulated: boolean; walrus: Record<string, WalrusRecordsView> }) {
   const paid = [...status.payments].sort((a, b) => (a.settledAt ?? "").localeCompare(b.settledAt ?? ""));
   // Each payment's own record first: one with a transaction on chain was real, every one the simulator's was simulated;
   // without either, the workspace's capability says.
@@ -334,6 +339,7 @@ function PaidStep({ status, simulated: workspaceSimulates }: { status: PayeeLink
           payment.txRef?.startsWith("0x") ? (
             <ReceiptRow key={index} term={paid.length > 1 ? `Transaction ${index + 1}` : "Transaction"}>
               <Hash value={payment.txRef} href={`${explorerTx}${payment.txRef}`} />
+              {walrus[payment.txRef.toLowerCase()] && <WalrusRecordLinks records={walrus[payment.txRef.toLowerCase()]} className="mt-1.5" />}
             </ReceiptRow>
           ) : null
         )}
