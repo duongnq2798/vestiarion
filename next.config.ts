@@ -24,7 +24,9 @@ const nextConfig: NextConfig = {
   // that reads a PDF carries the package itself: the cycle parses a vendor's
   // document in a worker thread whose script imports it by name
   // (src/lib/invoice-document/pdf-worker.ts, document checks DK3).
-  serverExternalPackages: ["unpdf"],
+  // The Morse SDK and Walrus's client are loaded from node_modules too: ESM-only, and the Walrus client reads its WASM
+  // encoder from its own package at run time, which a bundle would leave behind (src/lib/walrus/morse.ts).
+  serverExternalPackages: ["unpdf", "@arcadiasystems/morse-sdk", "@mysten/walrus", "@mysten/walrus-wasm"],
   async redirects() {
     return legacyRedirects();
   },
