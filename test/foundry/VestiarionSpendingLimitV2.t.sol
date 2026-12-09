@@ -155,4 +155,91 @@ contract VestiarionSpendingLimitV2Test is TestBase {
     function bound(uint256 x, uint256 lo, uint256 hi) internal pure returns (uint256) {
         return lo + (x % (hi - lo + 1));
     }
+
+    // The tests below each fail on a mutant that Olympix's mutation run on 201191e found the suite let live.
+
+    /// FAST_FINALITY is CCTP's "confirmed" threshold, 1000, and that literal is what reaches the messenger.
+    function test_fast_finality_is_confirmed() public {
+        eq(limit.FAST_FINALITY(), 1000, "constant");
+        _across(USDC, 0, BASE, "x1");
+        eq(messenger.lastFinality(), 1000, "sent to the messenger");
+    }
+
+    function test_rejects_empty_payment() public {
+        vm.expectRevert(abi.encodeWithSelector(VestiarionSpendingLimitV2.InvalidPayment.selector));
+        vm.prank(AGENT);
+        limit.pay(address(0), USDC, "r1");
+        vm.expectRevert(abi.encodeWithSelector(VestiarionSpendingLimitV2.InvalidPayment.selector));
+        vm.prank(AGENT);
+        limit.pay(VENDOR, 0, "r1");
+    }
+
+    function test_pay_emits_paid() public {
+        vm.expectEmit(true, true, true, true, address(limit));
+        emit VestiarionSpendingLimitV2.Paid("r1", VENDOR, USDC, NOW / 1 days);
+        vm.prank(AGENT);
+        limit.pay(VENDOR, USDC, "r1");
+    }
+
+    function test_pay_across_chains_emits_paid_across_chains() public {
+        vm.expectEmit(true, true, true, true, address(limit));
+        emit VestiarionSpendingLimitV2.PaidAcrossChains("x1", BASE, RECIPIENT, USDC, 100, NOW / 1 days);
+        _across(USDC, 100, BASE, "x1");
+    }
+
+    /// The messenger takes the whole total but sends a unit back: no allowance is left, yet the balance moved.
+    function test_refuses_a_balance_with_no_allowance_left() public {
+        messenger.setGiveBack(true);
+        vm.expectRevert(abi.encodeWithSelector(VestiarionSpendingLimitV2.BalanceLeft.selector));
+        _across(USDC, 0, BASE, "x1");
+    }
+
+    function test_only_owner_sets_limits() public {
+        vm.expectRevert(abi.encodeWithSelector(VestiarionSpendingLimitV2.NotOwner.selector));
+        vm.prank(STRANGER);
+        limit.setLimits(USDC, 0);
+        vm.expectRevert(abi.encodeWithSelector(VestiarionSpendingLimitV2.NotOwner.selector));
+        vm.prank(AGENT);
+        limit.setLimits(USDC, 0);
+        vm.expectEmit(true, true, true, true, address(limit));
+        emit VestiarionSpendingLimitV2.LimitsSet(USDC, 0);
+        vm.prank(TREASURY);
+        limit.setLimits(USDC, 0);
+        eq(limit.dailyLimit(), USDC, "daily");
+        eq(limit.weeklyLimit(), 0, "weekly");
+    }
+
+    function test_rejects_invalid_limits() public {
+        vm.expectRevert(abi.encodeWithSelector(VestiarionSpendingLimitV2.InvalidLimits.selector));
+        vm.prank(TREASURY);
+        limit.setLimits(0, 0);
+        vm.expectRevert(abi.encodeWithSelector(VestiarionSpendingLimitV2.InvalidLimits.selector));
+        vm.prank(TREASURY);
+        limit.setLimits(2 * USDC, USDC);
+        // A lone 0 means that figure is not set; it is not a freeze (Olympix BugPoCer 5.2.2).
+        vm.prank(TREASURY);
+        limit.setLimits(0, USDC);
+        eq(limit.dailyLimit(), 0, "daily not set");
+        eq(limit.weeklyLimit(), USDC, "weekly only");
+    }
+
+    /// The 7-day figure is today and the six UTC days before it, summed, in spentThisWeek and in the check.
+    function test_weekly_figure_spans_seven_days() public {
+        uint256 day0 = NOW / 1 days;
+        for (uint256 i = 0; i < 3; i++) {
+            vm.warp((day0 + i) * 1 days + 1 hours);
+            vm.prank(AGENT);
+            limit.pay(VENDOR, 50 * USDC, bytes32(i + 1));
+        }
+        eq(limit.spentThisWeek(), 150 * USDC, "three days counted");
+        vm.warp((day0 + 6) * 1 days + 1 hours);
+        eq(limit.spentThisWeek(), 150 * USDC, "day 0 still counts on day 6");
+        vm.expectRevert(abi.encodeWithSelector(VestiarionSpendingLimitV2.OverWeeklyLimit.selector, 150 * USDC, 1, 150 * USDC));
+        vm.prank(AGENT);
+        limit.pay(VENDOR, 1, "over");
+        vm.warp((day0 + 7) * 1 days + 1 hours);
+        eq(limit.spentThisWeek(), 100 * USDC, "day 0 left the window on day 7");
+        vm.prank(AGENT);
+        limit.pay(VENDOR, 50 * USDC, "next");
+    }
 }

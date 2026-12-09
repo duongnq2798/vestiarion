@@ -7,6 +7,7 @@ interface Vm {
     function prank(address sender) external;
     function expectRevert(bytes calldata revertData) external;
     function expectRevert() external;
+    function expectEmit(bool checkTopic1, bool checkTopic2, bool checkTopic3, bool checkData, address emitter) external;
 }
 
 /// A plain ERC-20 standing in for USDC: six decimals, `transferFrom` and `transfer` return true or revert.
@@ -42,10 +43,12 @@ contract MockUSDC {
 }
 
 /// CCTP V2's TokenMessengerV2 for the tests: pulls and burns the amount it is asked to, and records the call.
-/// `takeLess` makes it pull one unit less than asked, to prove the contract refuses to keep a balance.
+/// `takeLess` makes it pull one unit less than asked, to prove the contract refuses to keep a balance; `giveBack` makes
+/// it pull the whole amount and send one unit back, so no allowance is left but the balance still moved.
 contract MockTokenMessenger {
     MockUSDC public immutable usdc;
     bool public takeLess;
+    bool public giveBack;
     uint256 public lastAmount;
     uint32 public lastDomain;
     bytes32 public lastRecipient;
@@ -62,6 +65,10 @@ contract MockTokenMessenger {
         takeLess = value;
     }
 
+    function setGiveBack(bool value) external {
+        giveBack = value;
+    }
+
     function depositForBurnWithHook(
         uint256 amount,
         uint32 destinationDomain,
@@ -74,6 +81,10 @@ contract MockTokenMessenger {
     ) external {
         uint256 pulled = takeLess ? amount - 1 : amount;
         usdc.transferFrom(msg.sender, address(this), pulled);
+        if (giveBack) {
+            usdc.transfer(msg.sender, 1);
+            pulled -= 1;
+        }
         usdc.burn(address(this), pulled);
         lastAmount = amount;
         lastDomain = destinationDomain;
