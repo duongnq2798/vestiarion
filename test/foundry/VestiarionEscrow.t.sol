@@ -128,4 +128,31 @@ contract VestiarionEscrowTest is TestBase {
         escrow.release(ID);
         eq(usdc.balanceOf(address(escrow)), 1_000_000, "other hold intact");
     }
+
+    // The tests below each fail on a mutant that Olympix's mutation run on 201191e found the suite let live.
+
+    function test_rejects_each_zero_address_at_setup() public {
+        vm.expectRevert(abi.encodeWithSelector(VestiarionEscrow.InvalidHold.selector));
+        new VestiarionEscrow(address(0), PAYER);
+        vm.expectRevert(abi.encodeWithSelector(VestiarionEscrow.InvalidHold.selector));
+        new VestiarionEscrow(address(usdc), address(0));
+    }
+
+    function test_events() public {
+        vm.expectEmit(true, true, true, true, address(escrow));
+        emit VestiarionEscrow.Funded(ID, PAYEE, AMOUNT, REFUND_AFTER);
+        _fund();
+        vm.expectEmit(true, true, true, true, address(escrow));
+        emit VestiarionEscrow.Released(ID, PAYEE, AMOUNT);
+        vm.prank(PAYER);
+        escrow.release(ID);
+        bytes32 second = keccak256("milestone-2");
+        vm.prank(PAYER);
+        escrow.fund(second, PAYEE, AMOUNT, REFUND_AFTER);
+        vm.warp(REFUND_AFTER);
+        vm.expectEmit(true, true, true, true, address(escrow));
+        emit VestiarionEscrow.Refunded(second, PAYER, AMOUNT);
+        vm.prank(PAYER);
+        escrow.refund(second);
+    }
 }

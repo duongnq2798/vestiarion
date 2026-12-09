@@ -173,4 +173,16 @@ contract VestiarionSpendingLimitTest is TestBase {
         check(usdc.balanceOf(VENDOR) <= 50 * USDC, "within daily figure");
         eq(limit.spentToday(), usdc.balanceOf(VENDOR), "counted");
     }
+
+    // Fails on the mutants that drop an event, which Olympix's mutation run on 201191e found the suite let live.
+    function test_events() public {
+        vm.expectEmit(true, true, true, true, address(limit));
+        emit VestiarionSpendingLimit.Paid("r1", VENDOR, USDC, NOW / 1 days);
+        vm.prank(AGENT);
+        limit.pay(VENDOR, USDC, "r1");
+        vm.expectEmit(true, true, true, true, address(limit));
+        emit VestiarionSpendingLimit.LimitsSet(2 * USDC, 0);
+        vm.prank(TREASURY);
+        limit.setLimits(2 * USDC, 0);
+    }
 }

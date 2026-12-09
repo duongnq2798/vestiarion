@@ -21,6 +21,12 @@ Integrators: changes to the API (`/api/v1`) and webhooks are listed, entry by en
   receipt, the payee's page and the supplier's payment status page, so either side can open the same record without Vestiarion; each stored record is also
   signed into the ledger as `walrus_record_stored`. Off by default. Needs migration 0151 and the deployment's Morse
   publication (`npm run walrus:setup`). Guide: [Keep bill records on Walrus](https://www.vestiarion.xyz/docs/guides/walrus-records).
+- **Every mutant of the three contracts now fails a test.** Olympix's mutation run on the contracts found 18 of 96
+  mutants that the Foundry suite let pass: dropped events, the finality sent to CCTP, the owner check on version 2's
+  figures, version 2's 7-day sum, single-zero inputs, and a balance left with no allowance. Eleven new tests in
+  test/foundry kill all 18 (50 tests, `forge test`). The contracts are unchanged. The answers to Olympix's BugPoCer
+  findings are in OLYMPIX_RESPONSES.md, and the contracts guide now says how the figures count UTC days, what a figure
+  of 0 means, and that both contracts can draw until version 1 is revoked.
 
 ### Fixed
 

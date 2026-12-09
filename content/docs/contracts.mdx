@@ -21,6 +21,8 @@ Makes the agent's spending limit binding on Arc. See [Enforce the limit on Arc](
 
 - The agent's payments leave the operating wallet through `pay(to, amount, ref)`, and only through it: the agent's own wallet holds no money. The operating wallet approves the contract for what it may draw.
 - `pay` refuses anything past the daily figure (the current UTC day) or the 7-day figure (that day and the six before it), and pays each `ref` once.
+- The figures count whole UTC days, not a sliding 24 or 168 hours. The daily figure starts again at 00:00 UTC, and a day leaves the 7-day figure when the seventh day after it begins. Across a day boundary the agent can therefore pay up to twice the daily figure within minutes, and up to twice the 7-day figure in a little over six days. Set the figures with that in mind.
+- A figure of 0 means that figure is not set, not "pay nothing": at least one is always set, and `setLimits(0, 0)` reverts. Vestiarion's form refuses 0 and leaves a blank figure unset. To stop every payment at once, the operating wallet sets its approval of the contract to 0.
 - Only its owner, the operating wallet, changes the figures, with `setLimits`. It cannot be upgraded.
 - It emits `Paid` and `LimitsSet`. `spentToday()` and `spentThisWeek()` read what it paid.
 - An owner or admin deploys it with **Enforce on Arc**, signed in the ledger as `spending_limit_enforced`.
