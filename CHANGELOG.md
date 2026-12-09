@@ -30,6 +30,15 @@ Integrators: changes to the API (`/api/v1`) and webhooks are listed, entry by en
 
 ### Fixed
 
+- **Upgrading the contract from a browser wallet no longer leaves two contracts approved at once.** The three steps
+  used to be: deploy version 2, approve it, revoke version 1. Until the third step both contracts could draw from the
+  wallet, each with its own figures and its own record of paid bills (Olympix BugPoCer 5.1.2). The steps are now:
+  deploy, revoke the current contract, approve the new one. Between the last two, the agent's payments wait, and the
+  wallet controls say "Paused for the upgrade" instead of offering **Resume payments**. The revocation is refused while
+  a payment is in flight, and the approval is recorded only while version 1's approval still reads 0. An upgrade
+  already approved the old way still asks for its revocation under **Finish the upgrade**. Passkey wallets were never
+  affected: their upgrade is one atomic user operation. No migration.
+
 - **The escrow contract refuses a refund date that is not in the future, and itself as the payee.** A security review
   of the three contracts (OLYMPIX_SUBMISSION.md), with Slither and a new Foundry suite in test/foundry (39 tests,
   `forge test`), found that `fund` accepted a `refundAfter` already past, which let the payer take a hold back at

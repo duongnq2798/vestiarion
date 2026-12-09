@@ -20,7 +20,7 @@ and approve itself. So for each finding this file says what changed now (tests, 
 | # | Finding | Severity | Verdict | Now | Version 3 |
 | --- | --- | --- | --- | --- | --- |
 | 5.1.1 a-d | Calendar-day buckets allow 2x burst over spending caps | Medium | True positive, known design trade-off | Documented in the contracts guide | Trailing window |
-| 5.1.2 | Per-instance accounting allows cap and ref reuse across instances | Medium | True positive, known (stated during context validation) | Guide tells owners to revoke version 1 right after approving version 2 | `retired` stop, or a successor that reads its predecessor |
+| 5.1.2 | Per-instance accounting allows cap and ref reuse across instances | Medium | True positive, known (stated during context validation) | Fixed in the app: a browser wallet now revokes version 1 before approving version 2 | `retired` stop, or a successor that reads its predecessor |
 | 5.2.1 a-b | `pay` accepts the contract itself as payee | Low | True positive (our F-04, open) | Pinned by `test_F04_open_...` | `pay` refuses `address(this)` and the token |
 | 5.2.2 a-c | Zero limit means "no cap" instead of zero spending | Low | Design decision, documented | Documented; the app never sends a lone 0 as a freeze | Considered: explicit sentinel or no lone 0 |
 | Mutation | 18 of 96 mutants survived | n/a | True positive (test gaps) | Fixed: 11 new tests, all 96 mutants killed | n/a |
@@ -60,22 +60,28 @@ require the daily figure.
 empty `paid` and `spentOn`. While the treasury approves both contracts, the agent's key can spend each one's figures,
 and pay a ref through version 2 that version 1 already paid.
 
-How the upgrade runs today:
+How the upgrade ran at the scanned commit:
 
 - **Passkey wallets (one user operation).** Version 2 is deployed, its figures set, version 2 approved and version 1's
   approval set to 0, all in one transaction. There is no window: version 1 cannot draw once version 2 can.
 - **Browser wallets (three transactions).** Deploy version 2, approve it, then revoke version 1. Between the second
-  and the third transaction both contracts can draw. This is the window the PoC uses.
+  and the third transaction both contracts could draw. This is the window the PoC uses.
 - **In both cases** the app refuses the switch while any payment through version 1 is submitting or pending. The app
   never re-sends a payment it already made: payments are keyed by intent in the database, not by the contract.
   The app's own off-chain limit counts what the agent paid that day across both contracts. So the duplicate payment
   and the doubled figure need a compromised agent key, used inside that window.
 
-**Done now.** The go-live guide now says, at the revoke step, that both contracts can draw until the owner revokes
-version 1, that version 2 has no record of what version 1 paid, and to revoke right after approving version 2.
+**Done in the app.** For browser wallets, the revocation of version 1 now comes before the approval of version 2. The
+three steps are: deploy version 2, revoke version 1, approve version 2.
 
-**Planned in the app.** For browser wallets, we will move the revoke of version 1 before the approval of version 2.
-During the switch, payments then wait a few minutes rather than run through two contracts at once.
+- Between the last two steps the agent can move nothing. The app counts what the agent can move as the lesser of the
+  wallet's USDC and its approval, so payments wait for cash instead of failing on chain.
+- During that gap the wallet controls hide **Resume payments**, which would re-approve version 1.
+- The revocation is refused while a payment is in flight through version 1.
+- The approval of version 2 is recorded only while version 1's allowance still reads 0.
+
+So, for an upgrade made from the app, the two contracts are never both approved. An owner can still approve version 1
+again from their own wallet outside the app; the contracts themselves cannot prevent that before version 3.
 
 **Version 3.** It will have an owner-callable permanent stop (a `retired` flag checked in `pay`), so that a successor's
 approval and its predecessor's stop can be one owner action. Having the successor read its predecessor's `paid` is the

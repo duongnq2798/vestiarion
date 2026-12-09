@@ -57,11 +57,16 @@ const v1Row = (extra: Record<string, unknown> = {}) =>
 const inScope = <T>(state: World, fn: () => Promise<T>) => database(state).inScope(fn);
 
 describe("the upgrade's place in the status", () => {
-  it("is offered for version 1, asks for the approval once version 2 is deployed, and for the revocation until version 1 reads 0", async () => {
+  it("is offered for version 1, asks for version 1's revocation once version 2 is deployed and only then for the approval, and for an old switch's revocation until version 1 reads 0", async () => {
     const status = (state: World, allowances: Record<string, bigint> = {}) =>
       inScope(state, () => walletTreasuryStatus(ORG, { chain: chain({ allowance: 1n, allowances, gas: 500_000_000_000_000_000n }) }));
     expect((await status(world({ ...live, contract: v1Row() }))).upgrade).toEqual({ state: "offer", next: null, previous: null });
-    expect((await status(world({ ...live, contract: v1Row({ next_address: V2 }) }))).upgrade).toEqual({ state: "approve", next: V2, previous: null });
+    expect((await status(world({ ...live, contract: v1Row({ next_address: V2 }) }))).upgrade).toEqual({ state: "stop", next: V2, previous: CONTRACT });
+    expect((await status(world({ ...live, contract: v1Row({ next_address: V2, previous_revoke_tx_hash: REVOKE_TX }) }), { [CONTRACT.toLowerCase()]: 0n })).upgrade).toEqual({
+      state: "approve",
+      next: V2,
+      previous: CONTRACT,
+    });
     const switched = (extra: Record<string, unknown> = {}) => world({ ...live, contract: v1Row({ address: V2, version: 2, previous_address: CONTRACT, ...extra }) });
     expect(await status(switched(), { [CONTRACT.toLowerCase()]: 5n })).toMatchObject({ version: 2, upgrade: { state: "revoke", previous: CONTRACT } });
     // Asked for until the revocation is recorded, even where the allowance reads 0 already, so its entry is never skipped.
@@ -102,17 +107,43 @@ describe("a browser wallet's upgrade", () => {
     expect(state.ledger).toHaveLength(entries);
   });
 
-  it("approves version 2 and switches to it, keeping version 1 to revoke", async () => {
+  it("takes version 1's approval back before version 2 is approved, so the two never both draw (Olympix BugPoCer 5.1.2)", async () => {
     const state = world({ ...live, contract: v1Row({ next_address: V2, next_deploy_tx_hash: UPGRADE_TX }) });
+    await expect(inScope(state, () => prepareUpgradeApproval({ orgId: ORG, capUsdc: null }))).rejects.toMatchObject({ code: "wrong_step" });
+    expect(await inScope(state, () => prepareRevokePrevious({ orgId: ORG }))).toEqual({
+      to: USDC,
+      data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [CONTRACT, 0n] }),
+      value: "0",
+      chainId: 5042,
+    });
+    const revoked = chain({
+      receipts: { [REVOKE_TX]: { status: "success", from: WALLET, to: USDC, contractAddress: null, blockNumber: 900n, logs: [approvalLog(WALLET, CONTRACT, 0n)] } },
+      allowances: { [CONTRACT.toLowerCase()]: 0n },
+    });
+    expect(await inScope(state, () => recordRevokePrevious({ orgId: ORG, actorId: ACTOR, txHash: REVOKE_TX }, { chain: revoked }))).toBe("verified");
+    // Version 1 is still the contract: it can move nothing, so the agent's payments wait for version 2's approval.
+    expect(state.contract).toMatchObject({ address: CONTRACT, version: 1, next_address: V2, previous_revoke_tx_hash: REVOKE_TX });
+    expect(state.ledger.at(-1)).toEqual({ action: "spending_limit_revoked", detail: { by: ACTOR, contract: CONTRACT, replacedBy: V2, txHash: REVOKE_TX } });
+    // Not while a payment is in flight through version 1: its approval is what that payment draws on.
+    const busy = world({ ...live, contract: v1Row({ next_address: V2 }), intents: [{ id: "pi-1", status: "pending" }] });
+    await expect(inScope(busy, () => prepareRevokePrevious({ orgId: ORG }))).rejects.toMatchObject({ code: "in_flight" });
+  });
+
+  it("approves version 2 and switches to it, with version 1 revoked already", async () => {
+    const state = world({ ...live, contract: v1Row({ next_address: V2, next_deploy_tx_hash: UPGRADE_TX, previous_revoke_tx_hash: REVOKE_TX }) });
     const approval = await inScope(state, () => prepareUpgradeApproval({ orgId: ORG, capUsdc: null }));
     expect(approval).toEqual({ to: USDC, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [V2, maxUint256] }), value: "0", chainId: 5042 });
     const NEW_APPROVE = `0x${"a2".repeat(32)}` as Hex;
-    const onChain = chain({ receipts: { [NEW_APPROVE]: approvedOnUsdc }, allowances: { [V2.toLowerCase()]: 2n ** 256n - 1n } });
-    expect(await inScope(state, () => recordUpgradeApproval({ orgId: ORG, actorId: ACTOR, txHash: NEW_APPROVE }, { chain: onChain }))).toBe("verified");
+    const onChain = (left: bigint) => chain({ receipts: { [NEW_APPROVE]: approvedOnUsdc }, allowances: { [V2.toLowerCase()]: 2n ** 256n - 1n, [CONTRACT.toLowerCase()]: left } });
+    // Version 1 approved again since its revocation: two contracts would draw, so nothing is recorded.
+    await expect(inScope(state, () => recordUpgradeApproval({ orgId: ORG, actorId: ACTOR, txHash: NEW_APPROVE }, { chain: onChain(5n) }))).rejects.toMatchObject({ code: "chain_refused" });
+    expect(state.contract).toMatchObject({ address: CONTRACT, version: 1 });
+    expect(await inScope(state, () => recordUpgradeApproval({ orgId: ORG, actorId: ACTOR, txHash: NEW_APPROVE }, { chain: onChain(0n) }))).toBe("verified");
     expect(state.contract).toMatchObject({
       address: V2,
       version: 2,
       previous_address: CONTRACT,
+      previous_revoke_tx_hash: REVOKE_TX,
       deploy_tx_hash: UPGRADE_TX,
       approve_tx_hash: NEW_APPROVE,
       next_address: null,
@@ -121,15 +152,18 @@ describe("a browser wallet's upgrade", () => {
     });
     expect(state.ledger.at(-1)).toMatchObject({
       action: "spending_limit_upgraded",
-      detail: { from: CONTRACT, to: V2, version: 2, signer: "wallet", approveTxHash: NEW_APPROVE, deployTxHash: UPGRADE_TX, revokeTxHash: null, allowanceUsdc: null },
+      detail: { from: CONTRACT, to: V2, version: 2, signer: "wallet", approveTxHash: NEW_APPROVE, deployTxHash: UPGRADE_TX, revokeTxHash: REVOKE_TX, allowanceUsdc: null },
     });
+    // Nothing is left to do: the revocation came first.
+    const after = await inScope(state, () => walletTreasuryStatus(ORG, { chain: chain({ allowance: 1n, allowances: { [CONTRACT.toLowerCase()]: 0n }, gas: 500_000_000_000_000_000n }) }));
+    expect(after.upgrade).toBeNull();
   });
 
   it("never switches while a payment is in flight: version 2's paid refs start empty", async () => {
     for (const status of ["submitting", "pending"]) {
-      const state = world({ ...live, contract: v1Row({ next_address: V2, next_deploy_tx_hash: UPGRADE_TX }), intents: [{ id: "pi-1", status }] });
+      const state = world({ ...live, contract: v1Row({ next_address: V2, next_deploy_tx_hash: UPGRADE_TX, previous_revoke_tx_hash: REVOKE_TX }), intents: [{ id: "pi-1", status }] });
       const approved = `0x${"a3".repeat(32)}` as Hex;
-      const onChain = chain({ receipts: { [approved]: approvedOnUsdc }, allowance: 1n });
+      const onChain = chain({ receipts: { [approved]: approvedOnUsdc }, allowance: 1n, allowances: { [CONTRACT.toLowerCase()]: 0n } });
       await expect(inScope(state, () => recordUpgradeApproval({ orgId: ORG, actorId: ACTOR, txHash: approved }, { chain: onChain }))).rejects.toMatchObject({ code: "in_flight" });
       expect(state.contract).toMatchObject({ address: CONTRACT, next_address: V2 });
     }
@@ -144,7 +178,7 @@ describe("a browser wallet's upgrade", () => {
     await expect(inScope(settled, () => prepareUpgradeDeployment({ orgId: ORG }, { chain: chain() }))).resolves.toMatchObject({ to: null });
   });
 
-  it("records version 1's revocation only from USDC's own Approval of 0 and an allowance that reads 0", async () => {
+  it("records version 1's revocation only from USDC's own Approval of 0 and an allowance that reads 0, after an old switch too", async () => {
     const state = world({ ...live, contract: v1Row({ address: V2, version: 2, previous_address: CONTRACT }) });
     expect(await inScope(state, () => prepareRevokePrevious({ orgId: ORG }))).toEqual({
       to: USDC,
