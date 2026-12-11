@@ -87,7 +87,7 @@ after another, so the distance between the two counts once per call. From Vercel
 the Pacific, and a payee's **Keep this address** took about 4.4 seconds
 (`docs/superpowers/specs/2026-10-20-functions-beside-database-design.md`). The route-level `preferredRegion` is
 deprecated in this Next.js version, so the setting is not per route. `tests/vercel-region.test.ts` pins it, and
-`vercel.json` holds nothing else (no header: see the security page's test). The scheduled routes are called by Supabase
+`vercel.json` holds only that and one `git` rule, that Dependabot's branches build no preview (no header: see the security page's test). The scheduled routes are called by Supabase
 Cron from the database itself (`supabase/cron/watches.sql`), and GitHub's schedules run only the sandbox cleanup and
 the production check (next section), so none is a Vercel cron. Calls to services in the US now leave from Tokyo: Circle (Wallets, Iris, Gateway), the Arc RPC,
 the model providers, Resend, BlindPay, the accounting and CRM connectors, and customers' webhook endpoints. Their time

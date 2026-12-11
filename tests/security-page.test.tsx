@@ -926,9 +926,11 @@ describe("what it does not claim, still true of the code", () => {
     expect(csp).toContain('key: "Content-Security-Policy", value: contentSecurityPolicy(env, (directive) => !REPORT_ONLY_DIRECTIVES.has(directive))');
     expect(csp).toContain('new Set(["form-action"])');
     expect(csp).toMatch(/\["script-src", \["'self'", "'unsafe-inline'"/);
-    // vercel.json sets only where the functions run (ARCHITECTURE.md, "Where it runs"): no header, so no policy there.
+    // vercel.json sets where the functions run and which branches build (ARCHITECTURE.md, "Where it runs"): no header,
+    // so no policy there.
     const vercel = existsSync(path.join(process.cwd(), "vercel.json")) ? (JSON.parse(source("vercel.json")) as Record<string, unknown>) : {};
-    expect(Object.keys(vercel).filter((key) => key !== "$schema" && key !== "regions")).toEqual([]);
+    expect(Object.keys(vercel).filter((key) => !["$schema", "regions", "git"].includes(key))).toEqual([]);
+    expect(Object.keys((vercel.git ?? {}) as Record<string, unknown>)).toEqual(["deploymentEnabled"]);
     expect(notClaimed).toContain("enforces its Content Security Policy");
     expect(notClaimed).toContain("It allows inline scripts, since pages carry no nonce.");
     expect(notClaimed).toMatch(/\(\s*form-action\s*\) is still report-only/);
