@@ -87,10 +87,12 @@ export interface WalletTreasuryStatus {
   version: SpendingLimitVersion;
   /**
    * The upgrade to version 2 the owner can make or finish (V10): `offer` while version 1 carries the payments on a network
-   * with CCTP, `approve` once version 2 is deployed (`next`), `revoke` while version 1 (`previous`) is still approved;
-   * null when there is nothing to do.
+   * with CCTP; `stop` once version 2 is deployed (`next`), to take version 1's approval back (`previous`) first; `approve`
+   * once that is recorded, with the agent's payments waiting meanwhile; `revoke` while a version 1 that version 2
+   * already replaced is still approved, from an upgrade made before the revocation came first; null when there is nothing
+   * to do.
    */
-  upgrade: { state: "offer" | "approve" | "revoke"; next: string | null; previous: string | null } | null;
+  upgrade: { state: "offer" | "stop" | "approve" | "revoke"; next: string | null; previous: string | null } | null;
 }
 
 export type WalletTreasuryErrorCode =
@@ -373,14 +375,17 @@ const versionField = (row: ContractRow | null | undefined, version: SpendingLimi
 
 /**
  * Where an enforced contract's upgrade to version 2 stands (V10): offered while version 1 carries the payments on a
- * network that deploys version 2; to approve once version 2 is deployed; to revoke while the version 1 it replaced is
+ * network that deploys version 2; once version 2 is deployed, version 1's approval to take back, then version 2 to
+ * approve, so the two never both draw (Olympix BugPoCer 5.1.2); to revoke while a version 1 that version 2 replaced is
  * still approved, as USDC itself answers (one it does not answer for is asked for again rather than taken as done).
  */
 async function upgradeState(row: ContractRow, read: { chain: TreasuryChain; wallet: Hex; network: NetworkProfile }): Promise<WalletTreasuryStatus["upgrade"]> {
   if (!versionsRecorded(row)) return null;
   if (contractVersion(row.version) === 1) {
     if (!spendingLimitTerms(read.network)) return null;
-    return row.next_address ? { state: "approve", next: asAddress(row.next_address), previous: null } : { state: "offer", next: null, previous: null };
+    if (!row.next_address) return { state: "offer", next: null, previous: null };
+    const next = asAddress(row.next_address);
+    return row.previous_revoke_tx_hash ? { state: "approve", next, previous: asAddress(row.address as string) } : { state: "stop", next, previous: asAddress(row.address as string) };
   }
   // Done once the revocation is recorded; until then asked for, even where the allowance reads 0 already (a revocation
   // sent elsewhere, or not recorded yet), so its record and its entry are never skipped.

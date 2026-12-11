@@ -192,7 +192,12 @@ export default function TreasuryWalletControls({ orgSlug, status, network }: { o
         </div>
       </div>
       <div className="space-y-3">
-        {status.approval === "stopped" ? (
+        {status.approval === "stopped" && status.upgrade?.state === "approve" ? (
+          // Mid-upgrade, the current contract was revoked on purpose: resuming it would let two contracts draw at once.
+          <p className="text-sm leading-relaxed text-ink-2">
+            Paused for the upgrade: the current contract may move none of your USDC. Approve the new contract below, and the agent pays again.
+          </p>
+        ) : status.approval === "stopped" ? (
           <>
             <p className="text-sm leading-relaxed text-ink-2">Stopped: the contract may move none of your USDC, and the agent is paused.</p>
             <Field id="treasury-controls-cap" label="Cap (USDC)" description="Empty resumes without a cap; the figures still bound each day and 7 days." optional>

@@ -27,8 +27,11 @@ import {
 /**
  * An owner upgrades their workspace's spending limit contract from version 1 to version 2, which also pays a payee on
  * another chain (docs/superpowers/specs/2026-10-19-spending-limit-v2-cross-chain-design.md V10). A browser wallet sends
- * three transactions: version 2 deployed with the figures version 1 holds, version 2 approved on USDC (the switch), and
- * version 1's approval taken back. A passkey sends all of it as one user operation. As in the setup (W7), the server
+ * three transactions: version 2 deployed with the figures version 1 holds, version 1's approval taken back, then version
+ * 2 approved on USDC (the switch). The revocation comes before the approval so that two contracts never draw from the
+ * wallet at once: each keeps its own count and its own paid refs (Olympix BugPoCer 5.1.2). Between the two, the agent
+ * can move nothing, so its payments wait for cash as when the owner stops them. A passkey sends all of it as one user
+ * operation, revocation last, which is safe because the operation is atomic. As in the setup (W7), the server
  * builds every transaction and reads every result back from the chain before it records it. Live workspaces too: the
  * upgrade changes what the agent pays through, never whether the workspace is live.
  */
@@ -68,7 +71,7 @@ const capUnitsOf = (capUsdc: number | null): bigint => {
   return capUsdc === null ? maxUint256 : usdcUnits(capUsdc);
 };
 
-/** The browser wallet's deployment of version 2, with the figures version 1 holds now (V10, step 1). */
+/** The browser wallet's deployment of version 2, with the figures version 1 holds now (V10, step 1). Version 1 still pays. */
 export async function prepareUpgradeDeployment(input: { orgId: string }, deps: WalletTreasuryDeps = {}): Promise<PreparedTransaction> {
   return inScopeOf(input.orgId, undefined, async () => {
     const { wallet, row, network, terms, current } = await upgrading();
@@ -125,11 +128,14 @@ export async function recordUpgradeDeployment(input: { orgId: string; actorId: s
   });
 }
 
-/** The browser wallet's approval of version 2 on USDC (V10, step 2): unlimited unless capped, as the setup's. */
+const REVOKE_FIRST = "Take the current contract's approval back first.";
+
+/** The browser wallet's approval of version 2 on USDC (V10, step 3): unlimited unless capped, as the setup's. */
 export async function prepareUpgradeApproval(input: { orgId: string; capUsdc: number | null }): Promise<PreparedTransaction> {
   return inScopeOf(input.orgId, undefined, async () => {
     const { row, network } = await upgrading();
     if (contractVersion(row.version) !== 1 || !row.next_address) throw new WalletTreasuryError("wrong_step", "Deploy the new contract first.");
+    if (!row.previous_revoke_tx_hash) throw new WalletTreasuryError("wrong_step", REVOKE_FIRST);
     return {
       to: asAddress(network.tokens.USDC),
       data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [asAddress(row.next_address), capUnitsOf(input.capUsdc)] }),
@@ -198,18 +204,25 @@ async function switchToVersion2(input: {
   });
 }
 
-/** Records the browser wallet's approval of version 2 once the chain shows it, and switches to it (V10, step 2). */
+/**
+ * Records the browser wallet's approval of version 2 once the chain shows it, and switches to it (V10, step 3): only
+ * once version 1's revocation is recorded, and while version 1's approval still reads 0, so the two never both draw.
+ */
 export async function recordUpgradeApproval(input: { orgId: string; actorId: string; txHash: string }, deps: WalletTreasuryDeps = {}): Promise<"pending" | "verified"> {
   const hash = txHash(input.txHash);
   return inScopeOf(input.orgId, input.actorId, async () => {
-    const { wallet, row, network } = await upgrading();
+    const { wallet, row, network, current } = await upgrading();
     if (contractVersion(row.version) === 2 && row.approve_tx_hash === hash) return "verified";
     if (contractVersion(row.version) !== 1 || !row.next_address) throw new WalletTreasuryError("wrong_step", "Deploy the new contract first.");
+    if (!row.previous_revoke_tx_hash) throw new WalletTreasuryError("wrong_step", REVOKE_FIRST);
     const next = asAddress(row.next_address);
     const chain = deps.chain ?? treasuryChain(network);
     const check = await readOrRefuse(() => verifyApproval(chain, { txHash: hash, usdc: network.tokens.USDC, treasury: wallet, contract: next, minimumUnits: 1n }));
     if (check.state === "pending") return "pending";
     if (check.state === "refused") throw new WalletTreasuryError("chain_refused", check.reason);
+    if ((await readOrRefuse(() => chain.allowance(wallet, current))) !== 0n) {
+      throw new WalletTreasuryError("chain_refused", "The current contract is approved again. Take its approval back, then this approval is recorded.");
+    }
     await switchToVersion2({
       orgId: input.orgId,
       actorId: input.actorId,
@@ -218,7 +231,7 @@ export async function recordUpgradeApproval(input: { orgId: string; actorId: str
       next,
       deployTxHash: row.next_deploy_tx_hash ? txHash(row.next_deploy_tx_hash) : null,
       approveTxHash: hash,
-      revokeTxHash: null,
+      revokeTxHash: txHash(row.previous_revoke_tx_hash),
       allowanceUnits: check.allowanceUnits,
       signer: "wallet",
     });
@@ -226,17 +239,28 @@ export async function recordUpgradeApproval(input: { orgId: string; actorId: str
   });
 }
 
-/** The version 2 contract that replaced version 1, and that version 1, once switched (V10, step 3). */
-async function replaced(): Promise<{ wallet: Hex; row: ContractRow; network: NetworkProfile; previous: Hex }> {
+/**
+ * The version 1 contract to revoke, and the version 2 that takes over from it (V10, step 2): version 1 while it is still
+ * the contract and version 2 is deployed but not approved; or, for an upgrade switched before the revocation came first,
+ * the version 1 that version 2 replaced.
+ */
+async function toRevoke(): Promise<{ wallet: Hex; row: ContractRow; network: NetworkProfile; previous: Hex; next: Hex; switched: boolean }> {
   const { wallet, row, network } = await setup({ agent: true, contract: true });
-  if (!row || contractVersion(row.version) !== 2 || !row.previous_address) throw new WalletTreasuryError("wrong_step", "There is no earlier contract to revoke.");
-  return { wallet, row, network, previous: asAddress(row.previous_address) };
+  if (row?.address && contractVersion(row.version) === 1 && row.next_address) {
+    return { wallet, row, network, previous: asAddress(row.address), next: asAddress(row.next_address), switched: false };
+  }
+  if (!row?.address || contractVersion(row.version) !== 2 || !row.previous_address) throw new WalletTreasuryError("wrong_step", "There is no earlier contract to revoke.");
+  return { wallet, row, network, previous: asAddress(row.previous_address), next: asAddress(row.address), switched: true };
 }
 
-/** The browser wallet's revocation of version 1: its approval on USDC set to 0 (V10, step 3). */
+/**
+ * The browser wallet's revocation of version 1: its approval on USDC set to 0 (V10, step 2). Before the switch, only
+ * while no payment is in flight through it, since its approval is what that payment draws on.
+ */
 export async function prepareRevokePrevious(input: { orgId: string }): Promise<PreparedTransaction> {
   return inScopeOf(input.orgId, undefined, async () => {
-    const { network, previous } = await replaced();
+    const { network, previous, switched } = await toRevoke();
+    if (!switched) await refuseWhilePaymentsInFlight();
     return {
       to: asAddress(network.tokens.USDC),
       data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [previous, 0n] }),
@@ -247,13 +271,14 @@ export async function prepareRevokePrevious(input: { orgId: string }): Promise<P
 }
 
 /**
- * Records the revocation of version 1 once the chain shows it (V10, step 3): from this wallet, USDC's own `Approval` of
- * 0 to version 1 in its logs, and the allowance reading 0 at a block at or after it.
+ * Records the revocation of version 1 once the chain shows it (V10, step 2): from this wallet, USDC's own `Approval` of
+ * 0 to version 1 in its logs, and the allowance reading 0 at a block at or after it. Before the switch it is kept on the
+ * version 1 row, which version 2's approval then needs; the switch carries it over.
  */
 export async function recordRevokePrevious(input: { orgId: string; actorId: string; txHash: string }, deps: WalletTreasuryDeps = {}): Promise<"pending" | "verified"> {
   const hash = txHash(input.txHash);
   return inScopeOf(input.orgId, input.actorId, async () => {
-    const { wallet, row, network, previous } = await replaced();
+    const { wallet, row, network, previous, next, switched } = await toRevoke();
     if (row.previous_revoke_tx_hash === hash) return "verified";
     const chain = deps.chain ?? treasuryChain(network);
     const receipt = await readOrRefuse(() => chain.receipt(hash));
@@ -270,14 +295,16 @@ export async function recordRevokePrevious(input: { orgId: string; actorId: stri
     if ((await readOrRefuse(() => chain.allowance(wallet, previous, head))) !== 0n) {
       throw new WalletTreasuryError("chain_refused", "The earlier contract is still approved: a later approval undid this one. Revoke it again.");
     }
-    const written = unwrap(
-      await db().from("spending_limit_contracts").update({ previous_revoke_tx_hash: hash }).eq("id", row.id).eq("previous_address", previous).select("id")
-    ) as Array<{ id: string }>;
+    const update = db().from("spending_limit_contracts").update({ previous_revoke_tx_hash: hash }).eq("id", row.id);
+    const scoped = switched ? update.eq("previous_address", previous) : update.eq("version", 1).eq("address", previous).eq("next_address", next);
+    const written = unwrap(await scoped.select("id")) as Array<{ id: string }>;
     if (written.length === 0) throw new WalletTreasuryError("wrong_step", "The contract changed meanwhile; reload the page.");
     await record(input.orgId, input.actorId, {
       action: "spending_limit_revoked",
-      summary: `The owner's wallet took back the approval of its earlier spending limit contract ${previous}, which can move none of its USDC now`,
-      detail: { by: input.actorId, contract: previous, replacedBy: asAddress(row.address as string), txHash: hash },
+      summary: switched
+        ? `The owner's wallet took back the approval of its earlier spending limit contract ${previous}, which can move none of its USDC now`
+        : `The owner's wallet took back the approval of its spending limit contract ${previous}, which can move none of its USDC now; the agent's payments wait until it approves ${next}`,
+      detail: { by: input.actorId, contract: previous, replacedBy: next, txHash: hash },
     });
     return "verified";
   });

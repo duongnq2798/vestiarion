@@ -73,9 +73,13 @@ against its code.
   chain (W7):
   - **Browser wallet, three transactions:**
     1. Deploy v2. The deployment carries the figures v1 holds now. Recorded as `next_address`.
-    2. Approve v2 on USDC, unlimited or capped. Recorded as the switch: `address` becomes v2, `previous_address` v1,
-       `version` 2.
-    3. Revoke v1, `approve(v1, 0)`. Recorded once USDC's own `Approval` shows 0 and the allowance reads 0.
+    2. Revoke v1, `approve(v1, 0)`, refused while a payment is in flight. Recorded once USDC's own `Approval` shows 0
+       and the allowance reads 0, as `previous_revoke_tx_hash` on the v1 row. The agent's payments wait from here.
+    3. Approve v2 on USDC, unlimited or capped, only once step 2 is recorded and v1's allowance still reads 0.
+       Recorded as the switch: `address` becomes v2, `previous_address` v1, `version` 2.
+
+    Amended Dec 10, 2026: the order was deploy, approve, revoke, which left both contracts approved between the last
+    two steps (Olympix BugPoCer 5.1.2). A row switched the old way still asks for its revocation.
   - **Passkey, one user operation.** In order: deploy v2 through the deterministic deployment proxy, `setLimits` to
     v1's figures, approve v2, and `approve(v1, 0)`. Recorded when the EntryPoint shows the operation succeeded, v2 is
     at its address with the right code, v2 is approved, and v1's allowance is 0. The browser builds the calls itself

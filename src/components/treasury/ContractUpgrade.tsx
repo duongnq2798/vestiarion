@@ -32,7 +32,8 @@ import { figureUnits } from "@/lib/usdc-figure";
 /**
  * The upgrade of a workspace's spending limit contract to version 2, which also pays a vendor on another chain through
  * CCTP (docs/superpowers/specs/2026-10-19-spending-limit-v2-cross-chain-design.md V10). A browser wallet deploys version
- * 2, approves it and takes version 1's approval back, one transaction each; a passkey does all of it with one
+ * 2, takes version 1's approval back, then approves version 2, one transaction each, so the two never both draw from it
+ * (the agent's payments wait between the last two); a passkey does all of it with one
  * confirmation, built here again from what the panel shows and checked against what the server built. Each result is
  * recorded once the chain shows it, and kept in this browser until then, so a reload asks again rather than sends again.
  *
@@ -80,12 +81,14 @@ function sentStore() {
   }
 }
 
-const STEP_OF = { offer: "upgrade-deploy", approve: "upgrade-approve", revoke: "upgrade-revoke" } as const satisfies Record<string, SentStep>;
-const ACTION_STEP = { "upgrade-deploy": "deploy", "upgrade-approve": "approve", "upgrade-revoke": "revoke" } as const;
+const STEP_OF = { offer: "upgrade-deploy", stop: "upgrade-stop", approve: "upgrade-approve", revoke: "upgrade-revoke" } as const satisfies Record<string, SentStep>;
+// Both revocations are the same transaction on the server; the browser keeps them apart for what it says afterwards.
+const ACTION_STEP = { "upgrade-deploy": "deploy", "upgrade-stop": "revoke", "upgrade-approve": "approve", "upgrade-revoke": "revoke" } as const;
 
 const DONE = {
-  "upgrade-deploy": "The new contract is deployed. Approve it next.",
-  "upgrade-approve": "The new contract carries the agent's payments now, to other chains too. Take the old contract's approval back next.",
+  "upgrade-deploy": "The new contract is deployed. Take the current contract's approval back next.",
+  "upgrade-stop": "The current contract can move none of your USDC now. Approve the new one next: until then, the agent's payments wait.",
+  "upgrade-approve": "Done: the new contract carries the agent's payments now, to other chains too.",
   "upgrade-revoke": "Done: the old contract can move none of your USDC.",
   passkey: "Upgraded: the new contract carries the agent's payments, to other chains too, and the old one can move none of your USDC.",
 } as const;
@@ -311,12 +314,28 @@ export default function ContractUpgrade({ orgSlug, status, network }: { orgSlug:
         </div>
       </>
     );
+  } else if (upgrade?.state === "stop") {
+    body = (
+      <>
+        {upgrade.previous && <WalletAddress value={upgrade.previous} label="Copy the current contract's address" />}
+        <p className="text-sm leading-relaxed text-ink-2">
+          Step 2 of 3: your wallet takes the current contract&apos;s approval back, so two contracts never draw from your wallet at once. Until step 3, the
+          agent&apos;s payments wait.
+        </p>
+        <div>
+          <Button type="button" icon={<ShieldOff />} loading={busy} disabled={busy || owner.wallets === null} onClick={() => void sendStep("upgrade-stop")}>
+            Revoke the current contract
+          </Button>
+        </div>
+      </>
+    );
   } else if (upgrade?.state === "approve") {
     body = (
       <>
         {upgrade.next && <WalletAddress value={upgrade.next} label="Copy the new contract's address" />}
         <p className="text-sm leading-relaxed text-ink-2">
-          Step 2 of 3: your wallet lets the new contract move its USDC. From then on it carries the agent&apos;s payments, within the same figures.
+          Step 3 of 3: your wallet lets the new contract move its USDC. From then on it carries the agent&apos;s payments, within the same figures. Until
+          then, they wait.
         </p>
         <Field id="contract-upgrade-cap" label="Cap (USDC)" description="Empty approves without a cap; the figures still bound each day and 7 days." optional>
           <Input id="contract-upgrade-cap" inputMode="decimal" value={cap} onChange={(event) => setCap(event.target.value)} />
@@ -333,7 +352,7 @@ export default function ContractUpgrade({ orgSlug, status, network }: { orgSlug:
       <>
         {upgrade.previous && <WalletAddress value={upgrade.previous} label="Copy the old contract's address" />}
         <p className="text-sm leading-relaxed text-ink-2">
-          {passkey ? "" : "Step 3 of 3: "}The agent pays through the new contract now, but the old one is still approved to move your USDC. Take that approval back.
+          The agent pays through the new contract now, but the old one is still approved to move your USDC. Take that approval back.
         </p>
         <div>
           <Button

@@ -606,9 +606,19 @@ describe("GoLivePanel and the owner's own wallet (wallet treasury W1, W5-W10)", 
         expect(words).toContain("The contract is not audited.");
         expect(words).toContain("Step 1 of 3");
         expect(words).toContain("Deploy the new contract");
-        const approve = text(panel(liveTreasury({ signer: "wallet", upgrade: { state: "approve", next: `0x${"e6".repeat(20)}`, previous: null } })));
-        expect(approve).toContain("Step 2 of 3");
+        // The current contract's approval goes first, so two contracts never draw at once (Olympix BugPoCer 5.1.2).
+        const stop = text(panel(liveTreasury({ signer: "wallet", upgrade: { state: "stop", next: `0x${"e6".repeat(20)}`, previous: CONTRACT } })));
+        expect(stop).toContain("Step 2 of 3");
+        expect(stop).toContain("Revoke the current contract");
+        expect(stop).toContain("Until step 3, the agent's payments wait.");
+        const approve = text(panel(liveTreasury({ signer: "wallet", approval: "stopped", upgrade: { state: "approve", next: `0x${"e6".repeat(20)}`, previous: CONTRACT } })));
+        expect(approve).toContain("Step 3 of 3");
         expect(approve).toContain("Approve the new contract");
+        // Resuming the revoked contract mid-upgrade would undo step 2: the controls say why it is paused instead.
+        expect(approve).toContain("Paused for the upgrade");
+        expect(approve).not.toContain("Resume payments");
+        const stoppedOutsideAnUpgrade = text(panel(liveTreasury({ signer: "wallet", approval: "stopped", upgrade: null })));
+        expect(stoppedOutsideAnUpgrade).toContain("Resume payments");
         const revoke = text(panel(liveTreasury({ signer: "wallet", version: 2, upgrade: { state: "revoke", next: null, previous: CONTRACT } })));
         expect(revoke).toContain("Finish the upgrade");
         expect(revoke).toContain("Revoke the old contract");
