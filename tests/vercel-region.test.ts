@@ -12,4 +12,11 @@ describe("vercel.json", () => {
     const config = JSON.parse(readFileSync(path.join(process.cwd(), "vercel.json"), "utf8")) as { regions?: unknown };
     expect(config.regions).toEqual(["hnd1"]);
   });
+
+  // A build costs build minutes whether or not anyone opens the preview; Dependabot's branches are checked by CI's
+  // verify, and none of them is ever opened in a browser.
+  it("builds no preview for Dependabot's branches", () => {
+    const config = JSON.parse(readFileSync(path.join(process.cwd(), "vercel.json"), "utf8")) as { git?: { deploymentEnabled?: unknown } };
+    expect(config.git?.deploymentEnabled).toEqual({ "dependabot/**": false });
+  });
 });

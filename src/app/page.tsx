@@ -19,7 +19,11 @@ import { readTeamJourneys } from "@/lib/platform/team-journeys";
 import { publicOrigin } from "@/lib/public-origin";
 import { X_HANDLE } from "@/lib/site-links";
 
-export const dynamic = "force-dynamic";
+// Rendered at most once a minute and served from Vercel's cache in between (incremental static regeneration), rather
+// than once per visit: the page reads no cookie, header or search parameter, and every number on it comes from the
+// shared cache kept a minute (src/lib/platform/public-cache.ts), each read returning null when it fails. Visitors,
+// crawlers and the production check then cost no function time between two renders.
+export const revalidate = 60;
 
 const TITLE = "Vestiarion — Your AI agent for bills and payments";
 const DESCRIPTION =
@@ -61,6 +65,18 @@ function structuredData(): string {
   }).replace(/</g, "\\u003c");
 }
 
+/**
+ * Whether the questions may say Arc mainnet is open to everyone. A build with no database configured (a fork, a
+ * local build) still renders the page, saying it is not; the page is rendered again within a minute where it is.
+ */
+function mainnetForEveryone(): boolean {
+  try {
+    return mainnetOpenToEveryone(currentConfig());
+  } catch {
+    return false;
+  }
+}
+
 /** What the proof shows besides the open numbers: the team's latest decision, its signature checked in the reader's browser. */
 async function proofFacts(): Promise<ProofFacts> {
   return { latest: await readLatestDecision() };
@@ -95,7 +111,7 @@ export default function LandingPage() {
         <Proof numbers={numbers} facts={proofFacts()} recent={recent} />
         <Integrations />
         <BuildOnIt />
-        <Faq mainnetForEveryone={mainnetOpenToEveryone(currentConfig())} />
+        <Faq mainnetForEveryone={mainnetForEveryone()} />
         <FinalCta />
       </main>
 
