@@ -28,6 +28,13 @@ Integrators: changes to the API (`/api/v1`) and webhooks are listed, entry by en
   findings are in OLYMPIX_RESPONSES.md, and the contracts guide now says how the figures count UTC days, what a figure
   of 0 means, and that both contracts can draw until version 1 is revoked.
 
+### Changed
+
+- **The landing page is served from Vercel's cache, regenerated at most once a minute.** It was rendered for every
+  visit, crawler and production check; its numbers already came from a cache kept a minute, so what a visitor sees is
+  no older than before by more than a minute. Dependabot's branches no longer build a Vercel preview, which no one
+  opened: CI's verify still checks each of them.
+
 ### Fixed
 
 - **Upgrading the contract from a browser wallet no longer leaves two contracts approved at once.** The three steps

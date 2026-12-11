@@ -182,10 +182,11 @@ describe("what a round opens (PC1, PC3)", () => {
       expect(check.status, check.path).toBe(200);
       expect(check.budgetMs, check.path).toBeLessThan(TIMEOUT_MS);
     }
-    for (const [route, page] of [["/", "src/app/page.tsx"], ["/open", "src/app/open/page.tsx"]]) {
-      expect(read(page), page).toContain('export const dynamic = "force-dynamic";');
-      expect(checkAt(route).budgetMs).toBe(8000);
-    }
+    // The landing is regenerated at most once a minute and the open numbers render per request (they read the
+    // period from the address); both keep the longer budget for the render that reads the database.
+    expect(read("src/app/page.tsx")).toContain("export const revalidate = 60;");
+    expect(read("src/app/open/page.tsx")).toContain('export const dynamic = "force-dynamic";');
+    for (const route of ["/", "/open"]) expect(checkAt(route).budgetMs).toBe(8000);
     for (const check of CHECKS.filter((one) => !["/", "/open"].includes(one.path))) expect(check.budgetMs, check.path).toBe(4000);
   });
 
