@@ -33,7 +33,7 @@ export const PEOPLE_WALL: ReadonlyArray<ReadonlyArray<{ file: string; pexels: nu
 
 function PeopleWall() {
   return (
-    <div aria-hidden className="relative hidden h-[34rem] overflow-hidden rounded-3xl lg:block">
+    <div aria-hidden className="relative hidden h-[34rem] overflow-hidden rounded-2xl lg:block">
       <div className="grid h-full grid-cols-3 gap-3">
         {PEOPLE_WALL.map((column, index) => (
           <div key={index} className={index === 1 ? "-mt-20 grid content-start gap-3" : "mt-6 grid content-start gap-3"}>

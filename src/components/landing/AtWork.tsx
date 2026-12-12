@@ -126,7 +126,7 @@ export function AtWork() {
       </div>
 
       <figure className="relative mx-auto mt-12 max-w-5xl lg:mt-16 lg:px-12 lg:py-14">
-        <div className="relative aspect-[3/2] overflow-hidden rounded-3xl bg-raised lg:aspect-[16/9]">
+        <div className="relative aspect-[3/2] overflow-hidden rounded-2xl bg-raised lg:aspect-[16/9]">
           <Image
             src="/landing/people/studio-owner.jpg"
             alt="A studio owner at her desk, with samples and a laptop"
