@@ -3,6 +3,7 @@ import path from "node:path";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { AtWork } from "@/components/landing/AtWork";
 import { BillJourney } from "@/components/landing/BillJourney";
 import { BuildOnIt } from "@/components/landing/BuildOnIt";
 import { Faq } from "@/components/landing/Faq";
@@ -146,6 +147,7 @@ const SECTIONS: Record<string, () => ReactElement> = {
   Hero: () => createElement(Hero),
   BillJourney: () => createElement(BillJourney, { source: new Promise<never>(() => {}) }),
   Steps: () => createElement(Steps),
+  AtWork: () => createElement(AtWork),
   UseCases: () => createElement(UseCases),
   Safety: () => createElement(Safety),
   Proof: () => createElement(Proof, { numbers: new Promise<never>(() => {}), facts: new Promise<never>(() => {}) }),
