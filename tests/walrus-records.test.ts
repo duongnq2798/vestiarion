@@ -65,8 +65,13 @@ describe("walrusSettingsFromEnv (WR3)", () => {
     expect(walrusSettingsFromEnv({ ...full, MORSE_EPOCHS: "2.5" })?.epochs).toBe(MAX_EPOCHS);
   });
 
-  it("refuses mainnet, a hex key and ids that are not Sui object ids, without logging a value", () => {
-    expect(walrusSettingsFromEnv({ ...full, MORSE_NETWORK: "mainnet" })).toBeNull();
+  it("stores on testnet by default, or on mainnet when MORSE_NETWORK says so", () => {
+    expect(walrusSettingsFromEnv(full)?.network).toBe("testnet");
+    expect(walrusSettingsFromEnv({ ...full, MORSE_NETWORK: "mainnet" })?.network).toBe("mainnet");
+  });
+
+  it("refuses another network, a hex key and ids that are not Sui object ids, without logging a value", () => {
+    expect(walrusSettingsFromEnv({ ...full, MORSE_NETWORK: "devnet" })).toBeNull();
     expect(walrusSettingsFromEnv({ ...full, MORSE_PRIVATE_KEY: "0x" + "ab".repeat(32) })).toBeNull();
     expect(walrusSettingsFromEnv({ ...full, MORSE_PUBLICATION_ID: "my-publication" })).toBeNull();
     expect(logged).toHaveLength(3);
@@ -188,6 +193,11 @@ describe("the links (WR7)", () => {
   it("links a blob on the public testnet aggregator and a digest on the Sui explorer", () => {
     expect(walrusBlobUrl("testnet", BLOB)).toBe(`https://aggregator.walrus-testnet.walrus.space/v1/blobs/${BLOB}`);
     expect(suiTxUrl("testnet", DIGEST)).toBe(`https://suiscan.xyz/testnet/tx/${DIGEST}`);
+  });
+
+  it("links a mainnet record on the mainnet aggregator and explorer", () => {
+    expect(walrusBlobUrl("mainnet", BLOB)).toBe(`https://aggregator.walrus-mainnet.walrus.space/v1/blobs/${BLOB}`);
+    expect(suiTxUrl("mainnet", DIGEST)).toBe(`https://suiscan.xyz/mainnet/tx/${DIGEST}`);
   });
 
   it("makes no link of anything else", () => {

@@ -164,8 +164,8 @@ describe("readSupplierStatus", () => {
     expect(read.walrus).toEqual({
       [PAID]: {
         network: "testnet",
-        invoice: { blobId: INVOICE_BLOB, suiDigest: DIGEST, storedAt: "2026-10-17T09:00:00Z" },
-        receipt: { blobId: RECEIPT_BLOB, suiDigest: DIGEST, storedAt: "2026-10-17T21:45:00Z", txHash: TX },
+        invoice: { blobId: INVOICE_BLOB, suiDigest: DIGEST, storedAt: "2026-10-17T09:00:00Z", network: "testnet" },
+        receipt: { blobId: RECEIPT_BLOB, suiDigest: DIGEST, storedAt: "2026-10-17T21:45:00Z", network: "testnet", txHash: TX },
       },
     });
     // Nothing of the workspace's ids reaches the page.

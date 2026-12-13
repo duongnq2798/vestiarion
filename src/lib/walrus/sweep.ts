@@ -138,6 +138,8 @@ async function write(
       .from("walrus_records")
       .update({
         status: "stored",
+        // The network it was stored on, so its links stay right after the deployment moves to another one.
+        network: settings.network,
         blob_id: stored.blobId,
         blob_object_id: stored.blobObjectId.toLowerCase(),
         entry_id: stored.entryId,

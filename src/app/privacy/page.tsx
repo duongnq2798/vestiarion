@@ -713,7 +713,7 @@ export default function PrivacyPage() {
       <LegalSection id="walrus-records" title="Bill records on Walrus">
         <p>
           When an owner turns on bill records on Walrus in Settings, Vestiarion stores two small records of each payable bill added from then on, on
-          Walrus testnet, a public storage network: an invoice record when the bill is added, and a payout receipt once it is paid on Arc. It is off
+          Walrus, a public storage network: an invoice record when the bill is added, and a payout receipt once it is paid on Arc. It is off
           by default.
         </p>
         <ul>
@@ -726,7 +726,7 @@ export default function PrivacyPage() {
             invoice record&apos;s address on Walrus.
           </li>
           <li>
-            Anyone with a record&apos;s link can read it, for as long as Walrus keeps it (up to 53 days on testnet), and it cannot be changed. Turning
+            Anyone with a record&apos;s link can read it, for as long as Walrus keeps it (up to about two years on Walrus mainnet, 53 days on Walrus testnet), and it cannot be changed. Turning
             records off stores no new ones. Deleting the workspace removes Vestiarion&apos;s copy of where they are, not the records on Walrus.
           </li>
         </ul>

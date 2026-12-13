@@ -1,10 +1,16 @@
 /**
  * The deployment's Morse publication on Walrus (docs/superpowers/specs/2026-12-04-walrus-records-design.md WR3). Off
  * unless the key, the publication and its PublisherCap are all set: then no record is written and no Walrus line shows.
- * Testnet only for now: mainnet storage costs real SUI and WAL, and is refused until it is chosen.
+ * MORSE_NETWORK picks Walrus testnet (the default) or mainnet; on mainnet the key pays real SUI gas and WAL storage.
  */
 
-export type WalrusNetwork = "testnet";
+export type WalrusNetwork = "testnet" | "mainnet";
+
+export const WALRUS_NETWORKS: readonly WalrusNetwork[] = ["testnet", "mainnet"];
+
+export function isWalrusNetwork(value: unknown): value is WalrusNetwork {
+  return typeof value === "string" && (WALRUS_NETWORKS as readonly string[]).includes(value);
+}
 
 export interface WalrusSettings {
   /** The Sui key (Bech32 `suiprivkey1...`) holding the PublisherCap; it pays SUI gas and WAL storage. Never logged. */
@@ -12,7 +18,7 @@ export interface WalrusSettings {
   publicationId: string;
   publisherCapId: string;
   network: WalrusNetwork;
-  /** Walrus epochs each blob is kept for, 1 to 53 (WR3); on testnet an epoch is about a day. */
+  /** Walrus epochs each blob is kept for, 1 to 53 (WR3); an epoch is about a day on testnet and two weeks on mainnet. */
   epochs: number;
 }
 
@@ -36,8 +42,8 @@ export function walrusSettingsFromEnv(env: Record<string, string | undefined> = 
     return null;
   }
   const network = env.MORSE_NETWORK?.trim() || "testnet";
-  if (network !== "testnet") {
-    console.warn("Walrus records are off: only MORSE_NETWORK=testnet is supported");
+  if (!isWalrusNetwork(network)) {
+    console.warn("Walrus records are off: MORSE_NETWORK must be testnet or mainnet");
     return null;
   }
   const epochsText = env.MORSE_EPOCHS?.trim();

@@ -28,8 +28,20 @@ describe("walrusRecordsViewOf", () => {
       })
     ).toEqual({
       network: "testnet",
-      invoice: { blobId: INVOICE_BLOB, suiDigest: DIGEST, storedAt: "2026-12-05T10:00:00Z" },
-      receipt: { blobId: RECEIPT_BLOB, suiDigest: DIGEST, storedAt: "2026-12-05T10:01:00Z", txHash: TX },
+      // A record that names no network (before 0152) is on the bill's.
+      invoice: { blobId: INVOICE_BLOB, suiDigest: DIGEST, storedAt: "2026-12-05T10:00:00Z", network: "testnet" },
+      receipt: { blobId: RECEIPT_BLOB, suiDigest: DIGEST, storedAt: "2026-12-05T10:01:00Z", network: "testnet", txHash: TX },
+    });
+    expect(
+      walrusRecordsViewOf({
+        network: "testnet",
+        invoice: { blobId: INVOICE_BLOB, suiDigest: DIGEST, storedAt: "", network: "testnet" },
+        receipt: { blobId: RECEIPT_BLOB, suiDigest: DIGEST, storedAt: "", network: "mainnet", txHash: TX },
+      })?.receipt?.network
+    ).toBe("mainnet");
+    expect(walrusRecordsViewOf({ network: "devnet", invoice: { blobId: INVOICE_BLOB, suiDigest: DIGEST, network: "devnet" }, receipt: null })).toMatchObject({
+      network: "testnet",
+      invoice: { network: "testnet" },
     });
     expect(walrusRecordsViewOf({ invoice: { blobId: "javascript:alert(1)", suiDigest: DIGEST }, receipt: null })).toBeNull();
     expect(walrusRecordsViewOf(null)).toBeNull();
@@ -61,6 +73,21 @@ describe("WalrusRecordLinks", () => {
     expect(one).toContain(">Invoice record<");
     expect(one).not.toContain("Payout receipt");
     expect(renderToStaticMarkup(<WalrusRecordLinks records={{ network: "testnet", invoice: null, receipt: null }} />)).toBe("");
+  });
+
+  it("links each record on the network it was stored on, for a bill added on testnet and paid after the move to mainnet", () => {
+    const html = renderToStaticMarkup(
+      <WalrusRecordLinks
+        records={{
+          network: "testnet",
+          invoice: { blobId: INVOICE_BLOB, suiDigest: DIGEST, storedAt: "", network: "testnet" },
+          receipt: { blobId: RECEIPT_BLOB, suiDigest: DIGEST, storedAt: "", network: "mainnet", txHash: `0x${"1f".repeat(32)}` },
+        }}
+      />
+    );
+    expect(html).toContain(`href="https://aggregator.walrus-testnet.walrus.space/v1/blobs/${INVOICE_BLOB}"`);
+    expect(html).toContain(`href="https://aggregator.walrus-mainnet.walrus.space/v1/blobs/${RECEIPT_BLOB}"`);
+    expect(html).toContain(`href="https://suiscan.xyz/mainnet/tx/${DIGEST}"`);
   });
 });
 

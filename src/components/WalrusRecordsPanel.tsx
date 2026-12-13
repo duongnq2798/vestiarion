@@ -28,7 +28,7 @@ const save = withSuccessToast(setWalrusRecordsAction);
 const EXPLAINER =
   "When a bill is added, Vestiarion stores an invoice record on Walrus: the payee, the amount, the due date, the invoice number and the document's fingerprint (SHA-256), never the document itself. Once the bill is paid on Arc, a receipt follows with the transaction and a link to the invoice record. You and your payee can both open the same record, without Vestiarion.";
 const PUBLIC =
-  "Anything stored on Walrus is public to anyone who has its link, for as long as it is kept (up to 53 days on Walrus testnet), and cannot be changed. Turn it on only if your payees' names, addresses and amounts may be public.";
+  "Anything stored on Walrus is public to anyone who has its link, for as long as Walrus keeps it (up to about two years on Walrus mainnet, 53 days on Walrus testnet), and cannot be changed. Turn it on only if your payees' names, addresses and amounts may be public.";
 
 /** What the setting does now, in one sentence. */
 export function walrusRecordsSentence(on: boolean, since: string | null): string {
@@ -48,7 +48,7 @@ function ChangeForm({ orgSlug, on }: { orgSlug: string; on: boolean }) {
         defaultValue={on ? "true" : "false"}
         options={[
           { value: "false", label: "Off", description: "Nothing is stored on Walrus. Bills and receipts stay in Vestiarion only." },
-          { value: "true", label: "On", description: "Each new bill and each payout is stored on Walrus testnet as public JSON." },
+          { value: "true", label: "On", description: "Each new bill and each payout is stored on Walrus as public JSON." },
         ]}
       />
       <div className="flex items-center gap-3">
