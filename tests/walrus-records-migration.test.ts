@@ -84,7 +84,7 @@ describe("Walrus records (0151)", () => {
     await expect(record(orgId, invoiceId, { kind: "invoice", ...stored("not a blob") })).rejects.toThrow(/walrus_records_blob_id_check/);
     await expect(record(orgId, invoiceId, { kind: "invoice", ...stored(), sui_digest: "0OIl" })).rejects.toThrow(/walrus_records_sui_digest_check/);
     await expect(record(orgId, invoiceId, { kind: "invoice", attempts: 4 })).rejects.toThrow(/walrus_records_attempts_check/);
-    await expect(record(orgId, invoiceId, { kind: "invoice", network: "mainnet" })).rejects.toThrow(/walrus_records_network_check/);
+    await expect(record(orgId, invoiceId, { kind: "invoice", network: "devnet" })).rejects.toThrow(/walrus_records_network_check/);
     await record(orgId, invoiceId, { kind: "invoice", ...stored() });
   });
 
@@ -139,6 +139,24 @@ describe("Walrus records (0151)", () => {
     expect(await read()).toEqual([{ txRef: TX, records: { network: "testnet", invoice: expect.objectContaining({ blobId: BLOB }), receipt: null } }]);
     await db.query("update public.payee_links set revoked_at = now() where token_hash = $1", [hash]);
     expect(await read()).toEqual([]);
+  });
+
+  it("takes mainnet as well as testnet, and names each record's network for a bill that spans both (0152)", async () => {
+    const orgId = await createOrg(db, "walrus-mainnet");
+    const { invoiceId } = await bill(orgId, "mainnet", TX);
+    await record(orgId, invoiceId, { kind: "invoice", ...stored() });
+    await record(orgId, invoiceId, {
+      kind: "receipt",
+      payment_intent_id: crypto.randomUUID(),
+      tx_hash: TX,
+      network: "mainnet",
+      ...stored("R4hsZGQ1oCktdzegB6HnI6Mi28S2nqOPHxK-W7_4BUk"),
+    });
+    const found = await asServiceRole(
+      db,
+      async (tx) => (await tx.query<{ found: unknown }>("select public.walrus_records_of_invoice($1, $2) as found", [orgId, invoiceId])).rows[0].found
+    );
+    expect(found).toMatchObject({ network: "testnet", invoice: { blobId: BLOB, network: "testnet" }, receipt: { txHash: TX, network: "mainnet" } });
   });
 
   it("keeps the functions from anyone but the service role", async () => {

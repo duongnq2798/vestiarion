@@ -28,10 +28,13 @@ export type MorseWriterFactory = (settings: WalrusSettings) => Promise<MorseWrit
 
 /**
  * Walrus's upload relay for each network: one request from the server instead of one to every storage node, which a
- * short-lived function may not finish. The testnet relay takes a flat tip of 105 MIST; the cap only bounds it.
+ * short-lived function may not finish. The testnet relay takes a flat tip of 105 MIST. The mainnet relay takes 40 MIST
+ * per KiB of encoded size, and Walrus encodes even a small record to about 63 MiB on its 1,000 shards: about 2.6 million
+ * MIST (0.0026 SUI) a record. The cap only bounds the tip, so a relay that raises it is refused rather than paid.
  */
 const UPLOAD_RELAY: Record<WalrusNetwork, { host: string; maxTipMist: number }> = {
   testnet: { host: "https://upload-relay.testnet.walrus.space", maxTipMist: 10_000 },
+  mainnet: { host: "https://upload-relay.mainnet.walrus.space", maxTipMist: 5_000_000 },
 };
 
 /** The writer backed by the Morse SDK, signing with the deployment's key. */

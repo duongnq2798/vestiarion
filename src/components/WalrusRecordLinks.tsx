@@ -1,5 +1,5 @@
 import { Database } from "lucide-react";
-import { suiTxUrl, walrusBlobUrl } from "@/lib/walrus/links";
+import { networkOfStored, suiTxUrl, walrusBlobUrl } from "@/lib/walrus/links";
 import type { WalrusRecordsView } from "@/lib/walrus/read";
 
 /**
@@ -20,8 +20,9 @@ export function WalrusRecordLinks({ records, className = "" }: { records: Walrus
         Stored on Walrus
       </span>
       {items.map(({ label, stored }) => {
-        const blob = walrusBlobUrl(records.network, stored.blobId);
-        const tx = suiTxUrl(records.network, stored.suiDigest);
+        const network = networkOfStored(records, stored);
+        const blob = walrusBlobUrl(network, stored.blobId);
+        const tx = suiTxUrl(network, stored.suiDigest);
         return (
           <span key={label} className="inline-flex items-center gap-1.5">
             {blob ? (

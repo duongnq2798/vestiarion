@@ -1,42 +1,54 @@
 import { db, platformDb } from "../dal";
 import { WALRUS_BLOB_ID } from "./records";
-import type { WalrusNetwork } from "./settings";
+import { isWalrusNetwork, type WalrusNetwork } from "./settings";
 
 /**
  * A bill's stored records on Walrus, as its pages show them (docs/superpowers/specs/2026-12-04-walrus-records-design.md
  * WR7): its invoice record and its newest payout receipt, each with its blob and the Sui transaction that stored it.
  * Every read here is best effort: before migration 0151, or when the read fails, a page shows no Walrus line.
+ *
+ * Each record names the Walrus network it was stored on (migration 0152), because a bill added before the deployment
+ * moved to mainnet keeps its invoice record on testnet while its receipt is stored on mainnet.
  */
 
 export interface WalrusStored {
   blobId: string;
   suiDigest: string;
   storedAt: string;
+  /** The network this record is on; when absent, the view's own network. */
+  network?: WalrusNetwork;
 }
 
 export interface WalrusRecordsView {
+  /** The bill's first stored record's network, for a record that does not name its own. */
   network: WalrusNetwork;
   invoice: WalrusStored | null;
   receipt: (WalrusStored & { txHash: string }) | null;
 }
 
-function storedOf(value: unknown): WalrusStored | null {
+function storedOf(value: unknown, network: WalrusNetwork): WalrusStored | null {
   if (!value || typeof value !== "object") return null;
   const row = value as Record<string, unknown>;
   if (typeof row.blobId !== "string" || !WALRUS_BLOB_ID.test(row.blobId) || typeof row.suiDigest !== "string") return null;
-  return { blobId: row.blobId, suiDigest: row.suiDigest, storedAt: typeof row.storedAt === "string" ? row.storedAt : "" };
+  return {
+    blobId: row.blobId,
+    suiDigest: row.suiDigest,
+    storedAt: typeof row.storedAt === "string" ? row.storedAt : "",
+    network: isWalrusNetwork(row.network) ? row.network : network,
+  };
 }
 
 /** The view of what a database function answers for one bill; null when nothing in it is stored. */
 export function walrusRecordsViewOf(value: unknown): WalrusRecordsView | null {
   if (!value || typeof value !== "object") return null;
   const found = value as Record<string, unknown>;
-  const invoice = storedOf(found.invoice);
-  const receiptStored = storedOf(found.receipt);
+  const network: WalrusNetwork = isWalrusNetwork(found.network) ? found.network : "testnet";
+  const invoice = storedOf(found.invoice, network);
+  const receiptStored = storedOf(found.receipt, network);
   const txHash = (found.receipt as Record<string, unknown> | null)?.txHash;
   const receipt = receiptStored && typeof txHash === "string" ? { ...receiptStored, txHash } : null;
   if (!invoice && !receipt) return null;
-  return { network: "testnet", invoice, receipt };
+  return { network, invoice, receipt };
 }
 
 interface Row {
@@ -46,6 +58,7 @@ interface Row {
   sui_digest: string;
   stored_at: string;
   tx_hash: string | null;
+  network: string;
 }
 
 /** The workspace's stored records for these bills, by bill; empty when none, before 0151, or when the read fails. */
@@ -55,14 +68,15 @@ export async function walrusRecordsOf(invoiceIds: string[]): Promise<Map<string,
   try {
     const result = await db()
       .from("walrus_records")
-      .select("invoice_id, kind, blob_id, sui_digest, stored_at, tx_hash")
+      .select("invoice_id, kind, blob_id, sui_digest, stored_at, tx_hash, network")
       .eq("status", "stored")
       .in("invoice_id", invoiceIds)
       .order("stored_at", { ascending: true });
     if (result.error) return views;
     for (const row of (result.data ?? []) as Row[]) {
-      const view = views.get(row.invoice_id) ?? { network: "testnet" as const, invoice: null, receipt: null };
-      const stored = { blobId: row.blob_id, suiDigest: row.sui_digest, storedAt: row.stored_at };
+      const network: WalrusNetwork = isWalrusNetwork(row.network) ? row.network : "testnet";
+      const view = views.get(row.invoice_id) ?? { network, invoice: null, receipt: null };
+      const stored = { blobId: row.blob_id, suiDigest: row.sui_digest, storedAt: row.stored_at, network };
       // Oldest first, so the newest receipt is the one kept.
       if (row.kind === "invoice") view.invoice = stored;
       else if (row.tx_hash) view.receipt = { ...stored, txHash: row.tx_hash };

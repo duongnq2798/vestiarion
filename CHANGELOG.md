@@ -14,6 +14,11 @@ Integrators: changes to the API (`/api/v1`) and webhooks are listed, entry by en
 
 ### Added
 
+- **Bill records on Walrus mainnet.** A deployment can store its bill records on Walrus mainnet, with
+  `MORSE_NETWORK=mainnet`, as well as on testnet. Each record keeps the network it was stored on (migration 0152), so a
+  bill added before the move links its invoice record on testnet and its receipt on mainnet. The upload relay's tip is
+  capped per network (about 0.0026 SUI a record on mainnet), and `npm run walrus:setup -- check` says what a write cost.
+  The Settings panel, the privacy page and the guide no longer say testnet only.
 - **Bill records on Walrus.** An owner can turn on, in Settings, a public record of each payable bill on Walrus
   testnet, written through Morse: an invoice record when the bill is added (payee, amount, due date, invoice number and
   the document's SHA-256, never the document), and a payout receipt once it is paid on Arc (the transaction, the payee's

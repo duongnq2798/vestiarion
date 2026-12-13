@@ -1,10 +1,10 @@
 A paid bill matters to two parties: you, who paid it, and the payee, who was paid. Both usually read it from Vestiarion. With bill records on Walrus turned on, each bill also leaves two small public records on [Walrus](https://www.walrus.xyz), a storage network where a file is addressed by its own content. Either side can open them without an account, and without Vestiarion.
 
-It works for a workspace on Arc testnet and on Arc mainnet: the payments are the workspace's own, and the records are stored on Walrus testnet either way. It is off by default. Turn it on only if your payees' names, addresses and amounts may be public.
+It works for a workspace on Arc testnet and on Arc mainnet: the payments are the workspace's own, and the records are stored on the deployment's Walrus network either way, Walrus mainnet on vestiarion.xyz. It is off by default. Turn it on only if your payees' names, addresses and amounts may be public.
 
 ## What is stored
 
-Two JSON records per payable bill, written through the deployment's [Morse](https://docs.morsecms.xyz) publication on Walrus testnet:
+Two JSON records per payable bill, written through the deployment's [Morse](https://docs.morsecms.xyz) publication on Walrus:
 
 - **Invoice record**, once the bill is added: the bill's id, your workspace's name, the payee's name, the invoice number, the amount, the currency, the due date, the network you pay on, and, when the bill was read from a document, the document's kind and its SHA-256 fingerprint.
 - **Payout receipt**, once the payment is confirmed on Arc: the bill's id, the payment's id, the amount and token paid, the payee's name and address, the chain, the Arc transaction and its explorer link, when it was paid, and the invoice record's Walrus blob id, so one link leads to both.
@@ -12,7 +12,7 @@ Two JSON records per payable bill, written through the deployment's [Morse](http
 The invoice's file itself is never stored, on Walrus or in Vestiarion: only its fingerprint. Anyone holding the PDF can hash it and compare.
 
 <Callout kind="important" title="Public, and kept">
-Anything stored on Walrus is public to anyone who has its link, for as long as it is kept: up to 53 days on Walrus testnet, the longest Walrus keeps a blob. A record is addressed by its own hash, so it cannot be changed. Turning records off stores no new ones; those already stored stay until they expire.
+Anything stored on Walrus is public to anyone who has its link, for as long as it is kept: up to 53 Walrus epochs, the longest Walrus keeps a blob, which is about two years on Walrus mainnet and 53 days on Walrus testnet. A record is addressed by its own hash, so it cannot be changed. Turning records off stores no new ones; those already stored stay until they expire.
 </Callout>
 
 ## 1. Turn it on
@@ -36,7 +36,7 @@ A record is written within a minute or so: by the agent's next cycle, which star
 
 A record is plain JSON. To check one without Vestiarion:
 
-1. Open its link, `https://aggregator.walrus-testnet.walrus.space/v1/blobs/<blob id>`, or fetch it with any HTTP client.
+1. Open its link, `https://aggregator.walrus-mainnet.walrus.space/v1/blobs/<blob id>` (`https://aggregator.walrus-testnet.walrus.space/v1/blobs/<blob id>` for a record on Walrus testnet), or fetch it with any HTTP client. The **Invoice record** and **Payout receipt** links go to the right one.
 2. Compare its amount, payee address and transaction with the payment on the [Arc explorer](https://explorer.testnet.arc.io).
 3. For the invoice record, compute the SHA-256 of the invoice's PDF (`sha256sum invoice.pdf`, or `Get-FileHash invoice.pdf` in PowerShell) and compare it with `document.sha256`.
 4. For the receipt, open `invoiceRecord.blobId` the same way: it is the invoice record the payment was for.
@@ -51,12 +51,13 @@ Each stored record is also in your workspace's signed ledger, as `walrus_record_
 
 ## Set it up
 
-A self-hosted deployment needs one Sui key on testnet, with testnet SUI for gas and WAL for storage, and one Morse publication. `npm run walrus:setup` does each step and writes what it makes into `.env.local`, never printing the key:
+A self-hosted deployment needs one Sui key, with SUI for gas and WAL for storage, and one Morse publication, on Walrus testnet (the default) or Walrus mainnet (`MORSE_NETWORK=mainnet` in the env file before you start). `npm run walrus:setup` does each step and writes what it makes into `.env.local` (or the file `WALRUS_ENV_FILE` names), never printing the key:
 
 1. `npm run walrus:setup -- keygen` makes the key and prints its address.
-2. Fund the address with testnet SUI from the [Sui faucet](https://faucet.sui.io).
-3. `npm run walrus:setup -- get-wal 0.5` exchanges 0.5 SUI for WAL at Walrus's testnet exchange.
-4. `npm run walrus:setup -- init` creates the publication, with its `invoices`, `receipts` and `checks` collections.
-5. `npm run walrus:setup -- check` writes a small record and reads it back from the aggregator.
+2. Fund the address. On testnet: SUI from the [Sui faucet](https://faucet.sui.io), then `npm run walrus:setup -- get-wal 0.5` exchanges 0.5 SUI for WAL at Walrus's testnet exchange. On mainnet: send it SUI and WAL from a Sui wallet, as Walrus has no exchange there.
+3. `npm run walrus:setup -- init` creates the publication, with its `invoices`, `receipts` and `checks` collections.
+4. `npm run walrus:setup -- check` writes a small record, reads it back from the aggregator, and says what it cost in SUI and WAL.
 
-Then set `MORSE_PRIVATE_KEY`, `MORSE_PUBLICATION_ID` and `MORSE_PUBLISHER_CAP_ID` on the deployment, and run migration 0151. `MORSE_EPOCHS` sets how long each record is kept, 1 to 53 epochs (a testnet epoch is about a day).
+Then set `MORSE_PRIVATE_KEY`, `MORSE_PUBLICATION_ID`, `MORSE_PUBLISHER_CAP_ID` and, for mainnet, `MORSE_NETWORK=mainnet` on the deployment, and run migrations 0151 and 0152. `MORSE_EPOCHS` sets how long each record is kept, 1 to 53 epochs: an epoch is about a day on testnet and two weeks on mainnet.
+
+On mainnet each record costs real SUI and WAL. Walrus encodes even a small record to about 63 MiB across its storage nodes, so a record costs about 0.0026 SUI in the upload relay's tip, plus gas, plus WAL for its storage over the epochs you chose. Records already stored keep their network: a bill added before a move to mainnet keeps its invoice record on testnet, and its links still go there.

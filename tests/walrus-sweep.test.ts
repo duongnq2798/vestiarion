@@ -214,7 +214,7 @@ describe("storeWalrusRecords (WR6)", () => {
       recordedAt: new Date(NOW).toISOString(),
     });
     expect(client.rows).toEqual([
-      expect.objectContaining({ kind: "invoice", invoice_id: BILL, status: "stored", attempts: 1, blob_id: blobOf(1), sui_digest: DIGEST, entry_id: 0, blob_object_id: `0x${"ef".repeat(32)}` }),
+      expect.objectContaining({ kind: "invoice", invoice_id: BILL, status: "stored", network: "testnet", attempts: 1, blob_id: blobOf(1), sui_digest: DIGEST, entry_id: 0, blob_object_id: `0x${"ef".repeat(32)}` }),
     ]);
     expect(appends(client)).toEqual([
       expect.objectContaining({
