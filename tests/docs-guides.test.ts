@@ -1861,6 +1861,7 @@ const QUOTED: Record<GuideSlug, Array<readonly [string, string, string?]>> = {
     ["walrus_record_stored", "src/lib/walrus/sweep.ts"],
     ["invoiceRecord", "src/lib/walrus/records.ts"],
     ["https://aggregator.walrus-testnet.walrus.space", "src/lib/walrus/links.ts"],
+    ["https://aggregator.walrus-mainnet.walrus.space", "src/lib/walrus/links.ts"],
     ["MORSE_PRIVATE_KEY", "src/lib/walrus/settings.ts"],
     ["MORSE_PUBLICATION_ID", "src/lib/walrus/settings.ts"],
     ["MORSE_PUBLISHER_CAP_ID", "src/lib/walrus/settings.ts"],
