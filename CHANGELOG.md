@@ -34,6 +34,11 @@ Integrators: changes to the API (`/api/v1`) and webhooks are listed, entry by en
   visit, crawler and production check; its numbers already came from a cache kept a minute, so what a visitor sees is
   no older than before by more than a minute. Dependabot's branches no longer build a Vercel preview, which no one
   opened: CI's verify still checks each of them.
+- **The landing page shows people at work.** A new section after "How it works" puts a studio owner at her desk
+  beside what the agent did meanwhile: the use cases' example bills with their decisions, the code hold on the first
+  mainnet payment and that payment on the Arc explorer, as cards laid over the photo. The closing call to action has a
+  wall of small-business owners beside it. The photos are free Pexels stock photos, carry no names or quotes and are
+  never presented as customers.
 
 ### Fixed
 

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AtWork } from "@/components/landing/AtWork";
 import { BuildOnIt } from "@/components/landing/BuildOnIt";
 import { BillJourney } from "@/components/landing/BillJourney";
 import { Faq } from "@/components/landing/Faq";
@@ -106,6 +107,7 @@ export default function LandingPage() {
         <Hero journey={journey} />
         <BillJourney source={journey} />
         <Steps />
+        <AtWork />
         <UseCases />
         <Safety />
         <Proof numbers={numbers} facts={proofFacts()} recent={recent} />

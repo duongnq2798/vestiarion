@@ -1031,6 +1031,12 @@ mainnet plan).
   - The technical showcase is `/how-it-decides`: the decision receipt replayed in its arch beside the live ledger's
     head, the decision loop step by step, and the claims with the receipts behind them, then the Quality Lab's result
     after the four claims ("Four claims you can check" is unchanged).
+  - `AtWork` (after `Steps`) lays HTML cards over a stock photo: the first three use cases' decisions
+    (`AT_WORK_BILLS`, held equal to `USE_CASES` by `tests/landing-people.test.tsx`, since `UseCases.tsx` is a client
+    module) and the featured payment's code hold and explorer link. `FinalCta`'s wall (`PEOPLE_WALL`) is decoration,
+    `aria-hidden` with empty alt text. Every photo is a Pexels stock photo under `public/landing/people/`, its id beside
+    its file name in the component; none is named or presented as a customer. Images are served from the site itself,
+    since the CSP's `img-src` allows no third-party image host.
   - The questions' answer about Arc mainnet says it is open to anyone only while `MAINNET_ALLOWLIST` holds `*`
     (`mainnetOpenToEveryone`).
   - `LandingPage` remains synchronous. It starts both networks' open numbers, latest/recent decisions and one shared
